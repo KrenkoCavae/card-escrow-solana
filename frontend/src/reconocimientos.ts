@@ -1,6 +1,6 @@
 import { createUmi } from '@metaplex-foundation/umi-bundle-defaults';
 import { create, mplCore, fetchAssetsByCollection } from '@metaplex-foundation/mpl-core';
-import { publicKey, createNoopSigner, generateSigner } from '@metaplex-foundation/umi';
+import { publicKey, createNoopSigner, generateSigner, keypairIdentity } from '@metaplex-foundation/umi';
 import { toWeb3JsInstruction, toWeb3JsKeypair } from '@metaplex-foundation/umi-web3js-adapters';
 import { clusterApiUrl, Keypair, PublicKey, TransactionInstruction, SystemProgram } from '@solana/web3.js';
 
@@ -26,7 +26,11 @@ export async function crearInstruccionReconocimiento(
   authority: PublicKey,
 ): Promise<{ instructions: TransactionInstruction[]; asset: string; assetKeypair: Keypair }> {
   const umi = createUmi(clusterApiUrl('devnet')).use(mplCore());
+
+  // Generate asset signer and set it as identity so Umi doesn't use NullSigner
   const asset = generateSigner(umi);
+  umi.use(keypairIdentity(asset));
+
   const authoritySigner = createNoopSigner(publicKey(authority.toBase58()));
 
   const builder = create(umi, {
@@ -56,8 +60,7 @@ export async function crearInstruccionReconocimiento(
   const createIx = toWeb3JsInstruction(builder.getInstructions()[0]);
   const assetKeypair = toWeb3JsKeypair(asset);
 
-  // Transfer rent from authority to asset before create
-  const rent = 0.002 * 1_000_000_000; // ~0.002 SOL for asset rent
+  const rent = 2_000_000; // 0.002 SOL
   const transferIx = SystemProgram.transfer({
     fromPubkey: authority,
     toPubkey: assetKeypair.publicKey,
