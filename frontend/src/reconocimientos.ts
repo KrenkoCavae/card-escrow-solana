@@ -1,8 +1,8 @@
 import { createUmi } from '@metaplex-foundation/umi-bundle-defaults';
 import { create, mplCore, fetchAssetsByCollection } from '@metaplex-foundation/mpl-core';
-import { publicKey, createNoopSigner, keypairIdentity, generateSigner } from '@metaplex-foundation/umi';
+import { publicKey, createNoopSigner, generateSigner } from '@metaplex-foundation/umi';
 import { toWeb3JsInstruction, toWeb3JsKeypair } from '@metaplex-foundation/umi-web3js-adapters';
-import { clusterApiUrl, Keypair, PublicKey, TransactionInstruction } from '@solana/web3.js';
+import { clusterApiUrl, Keypair, PublicKey, TransactionInstruction, SystemProgram } from '@solana/web3.js';
 
 export const COLLECTION = publicKey('En7e82HvDzSpnt8PDG3XTrknHwCvUfN6ZNJTET2rEVod');
 export const HITOS = [1, 3, 5];
@@ -24,11 +24,9 @@ export async function crearInstruccionReconocimiento(
   comprador: string,
   hito: number,
   authority: PublicKey,
-): Promise<{ instruction: TransactionInstruction; asset: string; assetKeypair: Keypair }> {
+): Promise<{ instructions: TransactionInstruction[]; asset: string; assetKeypair: Keypair }> {
   const umi = createUmi(clusterApiUrl('devnet')).use(mplCore());
   const asset = generateSigner(umi);
-  umi.use(keypairIdentity(asset));
-
   const authoritySigner = createNoopSigner(publicKey(authority.toBase58()));
 
   const builder = create(umi, {
@@ -55,8 +53,20 @@ export async function crearInstruccionReconocimiento(
     ],
   });
 
-  const ix = toWeb3JsInstruction(builder.getInstructions()[0]);
+  const createIx = toWeb3JsInstruction(builder.getInstructions()[0]);
   const assetKeypair = toWeb3JsKeypair(asset);
 
-  return { instruction: ix, asset: asset.publicKey, assetKeypair };
+  // Transfer rent from authority to asset before create
+  const rent = 0.002 * 1_000_000_000; // ~0.002 SOL for asset rent
+  const transferIx = SystemProgram.transfer({
+    fromPubkey: authority,
+    toPubkey: assetKeypair.publicKey,
+    lamports: rent,
+  });
+
+  return {
+    instructions: [transferIx, createIx],
+    asset: asset.publicKey,
+    assetKeypair,
+  };
 }
