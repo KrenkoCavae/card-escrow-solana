@@ -11,6 +11,7 @@ import { obtenerCarta } from './cartas';
 import { Condicion } from './generated/types';
 import { getAta, buildCashbackInstructions, calcularCashback } from './cashback';
 import { TOKEN_2022_PROGRAM_ID, getAccount } from '@solana/spl-token';
+import { HITOS, hitoYaEmitido, crearInstruccionReconocimiento } from './reconocimientos';
 import './style.css';
 
 const actions: Record<Action, string> = {
@@ -341,10 +342,22 @@ function DetalleOrden({
   setToast: (t: { text: string; type: 'success' | 'info' } | null) => void;
 }) {
   const [order, setOrder] = useState<{ key: string; data: Order } | null>(null);
+  const [hitoPendiente, setHitoPendiente] = useState<number | null>(null);
 
   async function load() {
     const data = await readOrder(ordenKey);
     setOrder({ key: ordenKey, data });
+    if (data.comprador && data.comprador !== CARTA_DELEGATE.toBase58() && data.estado === 2) {
+      const mis = await listarMisOrdenes(data.comprador);
+      const completadas = mis.filter(o => o.rol === 'comprador' && o.data.estado === 2).length;
+      for (const h of HITOS) {
+        if (completadas >= h && !(await hitoYaEmitido(data.comprador, h))) {
+          setHitoPendiente(h);
+          return;
+        }
+      }
+    }
+    setHitoPendiente(null);
   }
 
   useEffect(() => { void load(); }, [ordenKey]);
@@ -362,6 +375,7 @@ function DetalleOrden({
   }
 
   const puedeEnviarCashback = actor === CARTA_DELEGATE.toBase58() && order.data.comprador && order.data.comprador !== CARTA_DELEGATE.toBase58();
+  const puedeEmitirReconocimiento = actor === CARTA_DELEGATE.toBase58() && hitoPendiente !== null;
 
   function perform(action: Action) {
     void run(async () => {
@@ -403,6 +417,22 @@ function DetalleOrden({
     });
   }
 
+  function emitirReconocimiento() {
+    void run(async () => {
+      if (!order?.data.comprador || hitoPendiente === null) return;
+      const wallet = getWallet();
+      if (!wallet || actor !== CARTA_DELEGATE.toBase58()) throw new Error('Conecta la wallet de la plataforma');
+      const { instruction } = await crearInstruccionReconocimiento(order.data.comprador, hitoPendiente, CARTA_DELEGATE);
+      const tip = await rpc.getLatestBlockhash();
+      const tx = new Transaction({ feePayer: CARTA_DELEGATE, ...tip }).add(instruction);
+      const signed = await wallet.signTransaction(tx);
+      const sig = await rpc.sendRawTransaction(signed.serialize());
+      setSignature(sig);
+      setToast({ text: `Reconocimiento de hito ${hitoPendiente} emitido`, type: 'success' });
+      setHitoPendiente(null);
+    });
+  }
+
   return (
     <section>
       <h2>Detalle de la orden</h2>
@@ -431,6 +461,9 @@ function DetalleOrden({
             ))}
             {puedeEnviarCashback && (
               <button disabled={busy} onClick={enviarCashback}>Enviar cashback</button>
+            )}
+            {puedeEmitirReconocimiento && (
+              <button disabled={busy} onClick={emitirReconocimiento}>Emitir reconocimiento (hito {hitoPendiente})</button>
             )}
           </div>
         </div>
