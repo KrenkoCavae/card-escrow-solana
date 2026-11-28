@@ -14,6 +14,7 @@ import { buildCashbackInstructions, calcularCashback } from './cashback';
 export const program = new PublicKey(CARD_ESCROW_PROGRAM_ADDRESS);
 export const CARTA_MINT = new PublicKey('GL46rcJHo25NujJxEWg6A7NRwxYqXFGTGaNx8VcMhdNV');
 export const CARTA_DELEGATE = new PublicKey('48c76qcJyjDu9K2cXg37EViQNzAQRLkTd9Zhhwv4TetQ');
+export const RECONOCIMIENTO_AUTHORITY = new PublicKey('FmdqPdGGkUYRbmmjJg1g6g8qf27YjrQFLFBEBF8zTM3B');
 export const CASHBACK_PORCENTAJE = 5;
 
 export const rpc = new Connection(import.meta.env.VITE_DEVNET_RPC_URL || clusterApiUrl('devnet'), 'confirmed');
