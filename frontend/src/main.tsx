@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { PublicKey, Transaction } from '@solana/web3.js';
 import { createRoot } from 'react-dom/client';
-import { actionInstruction, condiciones, explorer, formatSol, getCashbackIxs, getWallet, listarMisOrdenes, listarOfertas, program, publish, readOrder, send, states, CASHBACK_PORCENTAJE, CARTA_MINT, CARTA_DELEGATE, rpc } from './chain';
+import { actionInstruction, condiciones, explorer, formatSol, getCashbackIxs, getWallet, listarMisOrdenes, listarOfertas, program, publish, readOrder, send, states, CASHBACK_PORCENTAJE, CARTA_MINT, CARTA_DELEGATE, RECONOCIMIENTO_AUTHORITY, rpc } from './chain';
 import type { Action, Order } from './chain';
 import { obtenerCarta } from './cartas';
 import { Condicion } from './generated/types';
@@ -375,7 +375,7 @@ function DetalleOrden({
   }
 
   const puedeEnviarCashback = actor === CARTA_DELEGATE.toBase58() && order.data.comprador && order.data.comprador !== CARTA_DELEGATE.toBase58();
-  const puedeEmitirReconocimiento = actor === CARTA_DELEGATE.toBase58() && hitoPendiente !== null;
+  const puedeEmitirReconocimiento = actor === RECONOCIMIENTO_AUTHORITY.toBase58() && hitoPendiente !== null;
 
   function perform(action: Action) {
     void run(async () => {
@@ -421,10 +421,10 @@ function DetalleOrden({
     void run(async () => {
       if (!order?.data.comprador || hitoPendiente === null) return;
       const wallet = getWallet();
-      if (!wallet || actor !== CARTA_DELEGATE.toBase58()) throw new Error('Conecta la wallet de la plataforma');
-      const { instruction, assetKeypair } = await crearInstruccionReconocimiento(order.data.comprador, hitoPendiente, CARTA_DELEGATE);
+      if (!wallet || actor !== RECONOCIMIENTO_AUTHORITY.toBase58()) throw new Error('Conecta la wallet de reconocimientos');
+      const { instruction, assetKeypair } = await crearInstruccionReconocimiento(order.data.comprador, hitoPendiente, RECONOCIMIENTO_AUTHORITY);
       const tip = await rpc.getLatestBlockhash();
-      const tx = new Transaction({ feePayer: CARTA_DELEGATE, ...tip }).add(instruction);
+      const tx = new Transaction({ feePayer: RECONOCIMIENTO_AUTHORITY, ...tip }).add(instruction);
       tx.partialSign(assetKeypair);
       const signed = await wallet.signTransaction(tx);
       const sig = await rpc.sendRawTransaction(signed.serialize());
