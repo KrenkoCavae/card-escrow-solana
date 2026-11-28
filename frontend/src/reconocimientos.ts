@@ -1,7 +1,7 @@
 import { createUmi } from '@metaplex-foundation/umi-bundle-defaults';
 import { create, mplCore, fetchAssetsByCollection } from '@metaplex-foundation/mpl-core';
-import { publicKey, createNoopSigner, keypairIdentity } from '@metaplex-foundation/umi';
-import { toWeb3JsInstruction, fromWeb3JsKeypair } from '@metaplex-foundation/umi-web3js-adapters';
+import { publicKey, createNoopSigner, keypairIdentity, generateSigner } from '@metaplex-foundation/umi';
+import { toWeb3JsInstruction, toWeb3JsKeypair } from '@metaplex-foundation/umi-web3js-adapters';
 import { clusterApiUrl, Keypair, PublicKey, TransactionInstruction } from '@solana/web3.js';
 
 export const COLLECTION = publicKey('En7e82HvDzSpnt8PDG3XTrknHwCvUfN6ZNJTET2rEVod');
@@ -25,15 +25,14 @@ export async function crearInstruccionReconocimiento(
   hito: number,
   authority: PublicKey,
 ): Promise<{ instruction: TransactionInstruction; asset: string; assetKeypair: Keypair }> {
-  const assetKeypair = Keypair.generate();
   const umi = createUmi(clusterApiUrl('devnet')).use(mplCore());
-  const umiKeypair = fromWeb3JsKeypair(assetKeypair);
-  umi.use(keypairIdentity(umiKeypair));
+  const asset = generateSigner(umi);
+  umi.use(keypairIdentity(asset));
 
   const authoritySigner = createNoopSigner(publicKey(authority.toBase58()));
 
   const builder = create(umi, {
-    asset: umiKeypair,
+    asset,
     collection: { publicKey: COLLECTION },
     name: `Reconocimiento Hito ${hito}`,
     uri: 'https://arweave.net/placeholder',
@@ -57,6 +56,7 @@ export async function crearInstruccionReconocimiento(
   });
 
   const ix = toWeb3JsInstruction(builder.getInstructions()[0]);
+  const assetKeypair = toWeb3JsKeypair(asset);
 
-  return { instruction: ix, asset: assetKeypair.publicKey.toBase58(), assetKeypair };
+  return { instruction: ix, asset: asset.publicKey, assetKeypair };
 }
