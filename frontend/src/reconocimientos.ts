@@ -1,6 +1,6 @@
 import { createUmi } from '@metaplex-foundation/umi-bundle-defaults';
 import { create, mplCore, fetchAssetsByCollection } from '@metaplex-foundation/mpl-core';
-import { generateSigner, publicKey, some } from '@metaplex-foundation/umi';
+import { generateSigner, publicKey } from '@metaplex-foundation/umi';
 import { toWeb3JsInstruction } from '@metaplex-foundation/umi-web3js-adapters';
 import { clusterApiUrl, PublicKey, TransactionInstruction } from '@solana/web3.js';
 
@@ -30,7 +30,7 @@ export async function crearInstruccionReconocimiento(
 
   const builder = create(umi, {
     asset,
-    collection: COLLECTION,
+    collection: { publicKey: COLLECTION },
     name: `Reconocimiento Hito ${hito}`,
     uri: 'https://arweave.net/placeholder',
     owner: publicKey(comprador),
