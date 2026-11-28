@@ -1,0 +1,57 @@
+import { createUmi } from '@metaplex-foundation/umi-bundle-defaults';
+import { create, mplCore, fetchAssetsByCollection } from '@metaplex-foundation/mpl-core';
+import { generateSigner, publicKey, some } from '@metaplex-foundation/umi';
+import { toWeb3JsInstruction } from '@metaplex-foundation/umi-web3js-adapters';
+import { clusterApiUrl, PublicKey, TransactionInstruction } from '@solana/web3.js';
+
+export const COLLECTION = publicKey('En7e82HvDzSpnt8PDG3XTrknHwCvUfN6ZNJTET2rEVod');
+export const HITOS = [1, 3, 5];
+
+const umi = createUmi(clusterApiUrl('devnet')).use(mplCore());
+
+export async function hitoYaEmitido(comprador: string, hito: number): Promise<boolean> {
+  try {
+    const assets = await fetchAssetsByCollection(umi, COLLECTION);
+    return assets.some(a => 
+      a.owner === comprador && 
+      a.attributes?.attributeList?.some(attr => attr.key === 'hito' && attr.value === String(hito))
+    );
+  } catch {
+    return false;
+  }
+}
+
+export async function crearInstruccionReconocimiento(
+  comprador: string,
+  hito: number,
+  authority: PublicKey,
+): Promise<{ instruction: TransactionInstruction; asset: string }> {
+  const asset = generateSigner(umi);
+
+  const builder = create(umi, {
+    asset,
+    collection: COLLECTION,
+    name: `Reconocimiento Hito ${hito}`,
+    uri: 'https://arweave.net/placeholder',
+    owner: publicKey(comprador),
+    authority: publicKey(authority.toBase58()),
+    plugins: [
+      {
+        type: 'Attributes',
+        attributeList: [
+          { key: 'hito', value: String(hito) },
+          { key: 'comprador', value: comprador },
+          { key: 'programa', value: 'Card Escrow' },
+        ],
+      },
+      {
+        type: 'PermanentFreezeDelegate',
+        frozen: true,
+        authority: { type: 'UpdateAuthority' },
+      },
+    ],
+  });
+
+  const ix = toWeb3JsInstruction(builder.getInstructions()[0]);
+  return { instruction: ix, asset: asset.publicKey };
+}
