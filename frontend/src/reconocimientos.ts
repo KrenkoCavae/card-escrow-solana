@@ -1,6 +1,6 @@
 import { createUmi } from '@metaplex-foundation/umi-bundle-defaults';
 import { create, mplCore, fetchAssetsByCollection } from '@metaplex-foundation/mpl-core';
-import { generateSigner, publicKey } from '@metaplex-foundation/umi';
+import { generateSigner, publicKey, createNoopSigner } from '@metaplex-foundation/umi';
 import { toWeb3JsInstruction } from '@metaplex-foundation/umi-web3js-adapters';
 import { clusterApiUrl, PublicKey, TransactionInstruction } from '@solana/web3.js';
 
@@ -27,6 +27,7 @@ export async function crearInstruccionReconocimiento(
   authority: PublicKey,
 ): Promise<{ instruction: TransactionInstruction; asset: string }> {
   const asset = generateSigner(umi);
+  const authoritySigner = createNoopSigner(publicKey(authority.toBase58()));
 
   const builder = create(umi, {
     asset,
@@ -34,7 +35,7 @@ export async function crearInstruccionReconocimiento(
     name: `Reconocimiento Hito ${hito}`,
     uri: 'https://arweave.net/placeholder',
     owner: publicKey(comprador),
-    authority: publicKey(authority.toBase58()),
+    authority: authoritySigner,
     plugins: [
       {
         type: 'Attributes',
