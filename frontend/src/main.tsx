@@ -422,9 +422,9 @@ function DetalleOrden({
       if (!order?.data.comprador || hitoPendiente === null) return;
       const wallet = getWallet();
       if (!wallet || actor !== CARTA_DELEGATE.toBase58()) throw new Error('Conecta la wallet de la plataforma');
-      const { instructions, assetKeypair } = await crearInstruccionReconocimiento(order.data.comprador, hitoPendiente, CARTA_DELEGATE);
+      const { instruction, assetKeypair } = await crearInstruccionReconocimiento(order.data.comprador, hitoPendiente, CARTA_DELEGATE);
       const tip = await rpc.getLatestBlockhash();
-      const tx = new Transaction({ feePayer: CARTA_DELEGATE, ...tip }).add(...instructions);
+      const tx = new Transaction({ feePayer: CARTA_DELEGATE, ...tip }).add(instruction);
       tx.partialSign(assetKeypair);
       const signed = await wallet.signTransaction(tx);
       const sig = await rpc.sendRawTransaction(signed.serialize());
