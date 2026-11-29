@@ -24,6 +24,7 @@
   <script>
     const card = document.getElementById('card');
     let wallet = null;
+    let provider = null;
 
     function getProvider() {
       if (window.solflare?.isSolflare) return window.solflare;
@@ -33,17 +34,20 @@
     }
 
     async function connect() {
-      const provider = getProvider();
+      provider = getProvider();
       if (!provider) {
         alert('Instala Solflare o Phantom');
         return;
       }
       try {
-        const resp = await provider.connect();
-        wallet = resp.publicKey.toString();
+        await provider.connect();
+        // Solflare y Phantom exponen publicKey de forma distinta
+        const pk = provider.publicKey || provider.publicKey?.toString?.();
+        if (!pk) throw new Error('No se obtuvo publicKey');
+        wallet = typeof pk === 'string' ? pk : pk.toString();
         render();
       } catch (err) {
-        alert('Error al conectar: ' + err.message);
+        alert('Error al conectar: ' + (err.message || err));
       }
     }
 
@@ -55,7 +59,7 @@
         window._action = action;
         render();
       } catch (err) {
-        card.innerHTML = `<p class="status">Error cargando Blink: ${err.message}</p><p>Revisa que el deployment esté activo.</p>`;
+        card.innerHTML = `<p class="status">Error cargando Blink: ${err.message}</p>`;
       }
     }
 
@@ -101,9 +105,7 @@
 
           status.textContent = 'Firmando...';
 
-          const provider = getProvider();
           const txBytes = Uint8Array.from(atob(data.transaction), c => c.charCodeAt(0));
-
           const result = await provider.signAndSendTransaction(txBytes);
           status.textContent = 'Enviada. Revisa tu wallet.';
           console.log('Resultado:', result);
