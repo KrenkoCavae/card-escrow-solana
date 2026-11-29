@@ -17,6 +17,9 @@ export const CARTA_DELEGATE = new PublicKey('48c76qcJyjDu9K2cXg37EViQNzAQRLkTd9Z
 export const RECONOCIMIENTO_AUTHORITY = new PublicKey('FmdqPdGGkUYRbmmjJg1g6g8qf27YjrQFLFBEBF8zTM3B');
 export const CASHBACK_PORCENTAJE = 5;
 
+// Merkle tree de cNFTs creado en Devnet
+export const CNFT_TREE = new PublicKey('1g5erDyFxAsBjm8yVyVHJ1TprRUFiTisGQH6aUQfSuG');
+
 export const rpc = new Connection(import.meta.env.VITE_DEVNET_RPC_URL || clusterApiUrl('devnet'), 'confirmed');
 export const states = ['Pendiente de pago', 'Pagada', 'Completada', 'Enviada', 'Recibida', 'Devolución solicitada', 'Reembolsada'];
 export const condiciones = ['Mint (M)', 'Near Mint (NM)', 'Lightly Played (LP)', 'Moderately Played (MP)', 'Heavily Played (HP)', 'Damaged (DMG)'];
