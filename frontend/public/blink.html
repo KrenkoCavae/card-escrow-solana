@@ -14,6 +14,8 @@
     button:disabled { opacity: .6; }
     .status { margin-top: 12px; font-size: 14px; }
     .wallet { font-size: 13px; color: #333; margin-bottom: 12px; }
+    .preview { background: #f9f9f9; border-radius: 8px; padding: 12px; margin-bottom: 12px; font-size: 13px; }
+    .preview strong { display: block; margin-bottom: 4px; }
   </style>
 </head>
 <body>
@@ -80,7 +82,9 @@
         <p>${action.description}</p>
         ${walletHtml}
         <input id="orden" placeholder="Dirección de la orden" />
-        <button id="btn" ${wallet ? '' : 'disabled'}>${action.label}</button>
+        <button id="btnPreview" ${wallet ? '' : 'disabled'}>Ver orden</button>
+        <div id="preview"></div>
+        <button id="btn" disabled>Pagar</button>
         <div class="status" id="status"></div>
       `;
 
@@ -90,24 +94,47 @@
         document.getElementById('disconnect').onclick = () => { wallet = null; render(); };
       }
 
-      document.getElementById('btn').onclick = async () => {
+      document.getElementById('btnPreview').onclick = async () => {
         const orden = document.getElementById('orden').value.trim();
         if (!orden) return alert('Escribe la dirección de la orden');
 
+        const preview = document.getElementById('preview');
         const status = document.getElementById('status');
-        status.textContent = 'Validando orden...';
+        status.textContent = 'Consultando orden...';
+        preview.innerHTML = '';
 
         try {
-          const post = await fetch(`/api/actions/pagar?orden=${orden}`, { method: 'POST' });
-          const data = await post.json();
+          const connection = new Connection(HELIUS, 'confirmed');
+          const info = await connection.getAccountInfo(new PublicKey(orden));
 
-          if (data.message && !data.orden) {
-            status.textContent = 'Error: ' + data.message;
+          if (!info) {
+            status.textContent = 'Orden no encontrada';
             return;
           }
 
-          status.textContent = 'Construyendo transacción...';
+          // Preview simple
+          preview.innerHTML = `
+            <div class="preview">
+              <strong>Orden encontrada</strong>
+              <div>Dirección: ${orden.slice(0,8)}...${orden.slice(-8)}</div>
+              <div>Tamaño: ${info.data.length} bytes</div>
+              <div>Propietario: ${info.owner.toString().slice(0,8)}...</div>
+            </div>
+          `;
 
+          document.getElementById('btn').disabled = false;
+          status.textContent = '';
+        } catch (err) {
+          status.textContent = 'Error: ' + (err.message || err);
+        }
+      };
+
+      document.getElementById('btn').onclick = async () => {
+        const orden = document.getElementById('orden').value.trim();
+        const status = document.getElementById('status');
+        status.textContent = 'Construyendo transacción...';
+
+        try {
           const connection = new Connection(HELIUS, 'confirmed');
           const { blockhash } = await connection.getLatestBlockhash();
 
