@@ -549,13 +549,29 @@ function MisOrdenes({
   setMessage: (m: string) => void;
 }) {
   const [ordenes, setOrdenes] = useState<{ key: string; data: Order; rol: 'vendedor' | 'comprador' }[]>([]);
+  const [completadas, setCompletadas] = useState<{ key: string; data: Order }[]>([]);
+  const esAdmin = actor === RECONOCIMIENTO_AUTHORITY.toBase58();
 
   async function cargar() {
     if (!actor) {
       setOrdenes([]);
+      setCompletadas([]);
       return;
     }
-    setOrdenes(await listarMisOrdenes(actor));
+    if (esAdmin) {
+      const all = await listarOfertas();
+      const completadasAll = (await rpc.getProgramAccounts(program, { filters: [{ dataSize: 8 + 100 }] }))
+        .map(({ pubkey, account }) => {
+          try {
+            const data = getOrdenDecoder().decode(account.data);
+            return data.estado === 2 ? { key: pubkey.toBase58(), data } : null;
+          } catch { return null; }
+        })
+        .filter(Boolean) as { key: string; data: Order }[];
+      setCompletadas(completadasAll);
+    } else {
+      setOrdenes(await listarMisOrdenes(actor));
+    }
   }
 
   useEffect(() => { void cargar(); }, [actor]);
@@ -589,38 +605,65 @@ function MisOrdenes({
   return (
     <section>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <h2>Mis órdenes</h2>
+        <h2>{esAdmin ? 'Reconocimientos pendientes' : 'Mis órdenes'}</h2>
         {actor && <button disabled={busy} onClick={() => void run(cargar)}>Actualizar</button>}
       </div>
       {!actor && <p>Conecta tu wallet para ver tus órdenes.</p>}
-      {actor && ordenes.length === 0 && <p>No tienes órdenes activas o finalizadas.</p>}
-      <div className="grid-catalogo">
-        {ordenes.map(({ key, data, rol }) => {
-          const carta = obtenerCarta(data.idCarta);
-          const disponibles = accionesDisponibles(data, rol);
-          return (
-            <div key={key} className="card-oferta">
-              <CartaVisual idCarta={data.idCarta} esFoil={data.esFoil} />
-              <h3>{carta?.nombre ?? 'Carta'}</h3>
-              <TagsCarta esFoil={data.esFoil} condicion={data.condicion} />
-              <p>
-                <strong>{rol === 'vendedor' ? 'Venta' : 'Compra'}</strong><br />
-                {formatSol(data.precio)}<br />
-                <span className="status">{states[data.estado]}</span>
-              </p>
-              <div className="actions" style={{ marginTop: '0.5rem' }}>
-                {disponibles.map(a => (
-                  <button key={a} className={buttonClass[a]} disabled={busy} onClick={() => perform(key, a)}>
-                    {buttonIcon[a] && <span>{buttonIcon[a]}</span>}
-                    {actions[a]}
-                  </button>
-                ))}
-                <a href={`#/orden/${key}`}><button>Ver detalle</button></a>
+
+      {esAdmin && (
+        <>
+          {completadas.length === 0 && <p>No hay órdenes completadas.</p>}
+          <div className="grid-catalogo">
+            {completadas.map(({ key, data }) => {
+              const carta = obtenerCarta(data.idCarta);
+              return (
+                <div key={key} className="card-oferta">
+                  <CartaVisual idCarta={data.idCarta} esFoil={data.esFoil} />
+                  <h3>{carta?.nombre ?? 'Carta'}</h3>
+                  <TagsCarta esFoil={data.esFoil} condicion={data.condicion} />
+                  <p>
+                    <strong>Comprador:</strong> {data.comprador?.slice(0, 4)}...
+                    <br />
+                    {formatSol(data.precio)}
+                  </p>
+                  <a href={`#/orden/${key}`}><button>Ver y emitir</button></a>
+                </div>
+              );
+            })}
+          </div>
+        </>
+      )}
+
+      {!esAdmin && actor && ordenes.length === 0 && <p>No tienes órdenes activas o finalizadas.</p>}
+      {!esAdmin && (
+        <div className="grid-catalogo">
+          {ordenes.map(({ key, data, rol }) => {
+            const carta = obtenerCarta(data.idCarta);
+            const disponibles = accionesDisponibles(data, rol);
+            return (
+              <div key={key} className="card-oferta">
+                <CartaVisual idCarta={data.idCarta} esFoil={data.esFoil} />
+                <h3>{carta?.nombre ?? 'Carta'}</h3>
+                <TagsCarta esFoil={data.esFoil} condicion={data.condicion} />
+                <p>
+                  <strong>{rol === 'vendedor' ? 'Venta' : 'Compra'}</strong><br />
+                  {formatSol(data.precio)}<br />
+                  <span className="status">{states[data.estado]}</span>
+                </p>
+                <div className="actions" style={{ marginTop: '0.5rem' }}>
+                  {disponibles.map(a => (
+                    <button key={a} className={buttonClass[a]} disabled={busy} onClick={() => perform(key, a)}>
+                      {buttonIcon[a] && <span>{buttonIcon[a]}</span>}
+                      {actions[a]}
+                    </button>
+                  ))}
+                  <a href={`#/orden/${key}`}><button>Ver detalle</button></a>
+                </div>
               </div>
-            </div>
-          );
-        })}
-      </div>
+            );
+          })}
+        </div>
+      )}
     </section>
   );
 }
