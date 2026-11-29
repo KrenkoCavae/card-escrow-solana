@@ -1,5 +1,5 @@
 import { createUmi } from '@metaplex-foundation/umi-bundle-defaults';
-import { create, mplCore, fetchAssetsByCollection, addPermanentFreezeDelegatePlugin } from '@metaplex-foundation/mpl-core';
+import { create, mplCore, fetchAssetsByCollection } from '@metaplex-foundation/mpl-core';
 import { publicKey, generateSigner, keypairIdentity, createSignerFromKeypair } from '@metaplex-foundation/umi';
 import { fromWeb3JsKeypair } from '@metaplex-foundation/umi-web3js-adapters';
 import { clusterApiUrl, Keypair } from '@solana/web3.js';
@@ -39,19 +39,13 @@ export async function emitirReconocimientoUmi(
 
   umi.use(keypairIdentity(authSigner));
 
+  // Crear sin congelar por ahora (el plugin requiere nombre exacto de la versión)
   await create(umi, {
     asset,
     collection: { publicKey: COLLECTION },
     name: `Reconocimiento Hito ${hito}`,
     uri: 'https://arweave.net/placeholder',
     owner: publicKey(comprador),
-  }).sendAndConfirm(umi);
-
-  // Congelar después de crear
-  await addPermanentFreezeDelegatePlugin(umi, {
-    asset: asset.publicKey,
-    frozen: true,
-    authority: authSigner,
   }).sendAndConfirm(umi);
 
   return asset.publicKey;
