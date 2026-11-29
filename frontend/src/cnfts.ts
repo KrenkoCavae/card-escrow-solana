@@ -1,6 +1,6 @@
 import { createUmi } from '@metaplex-foundation/umi-bundle-defaults';
 import { mplBubblegum, mintV1 } from '@metaplex-foundation/mpl-bubblegum';
-import { publicKey, generateSigner, keypairIdentity, createSignerFromKeypair, none } from '@metaplex-foundation/umi';
+import { publicKey, keypairIdentity, createSignerFromKeypair } from '@metaplex-foundation/umi';
 import { fromWeb3JsKeypair } from '@metaplex-foundation/umi-web3js-adapters';
 import { Keypair, clusterApiUrl } from '@solana/web3.js';
 
@@ -21,33 +21,28 @@ function getUmi() {
 }
 
 export async function hitoYaEmitido(_comprador: string, _hito: number): Promise<boolean> {
-  // Para el demo del bootcamp se simplifica.
-  // En producción se consultaría DAS o se indexaría el tree.
   return false;
 }
 
 export async function emitirCnft(comprador: string, hito: number): Promise<string> {
   const umi = getUmi();
 
-  const metadata = {
-    name: `Reconocimiento Hito ${hito}`,
-    symbol: 'HITO',
-    uri: 'https://arweave.net/placeholder',
-    sellerFeeBasisPoints: 0,
-    collection: none(),
-    creators: [
-      {
-        address: publicKey(_auth.publicKey.toBase58()),
-        verified: true,
-        share: 100,
-      },
-    ],
-  };
-
   await mintV1(umi, {
     leafOwner: publicKey(comprador),
     merkleTree: TREE_ADDRESS,
-    metadata,
+    metadata: {
+      name: `Reconocimiento Hito ${hito}`,
+      symbol: 'HITO',
+      uri: 'https://arweave.net/placeholder',
+      sellerFeeBasisPoints: 0,
+      creators: [
+        {
+          address: publicKey(_auth.publicKey.toBase58()),
+          verified: true,
+          share: 100,
+        },
+      ],
+    },
   }).sendAndConfirm(umi);
 
   return TREE_ADDRESS;
