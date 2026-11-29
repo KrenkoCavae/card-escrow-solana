@@ -83,8 +83,10 @@ Por esa razón se tomaron las siguientes decisiones para los reconocimientos (NF
 |----------|----------|
 | Colección | `En7e82HvDzSpnt8PDG3XTrknHwCvUfN6ZNJTET2rEVod` |
 | Autoridad de la colección | `FmdqPdGGkUYRbmmjJg1g6g8qf27YjrQFLFBEBF8zTM3B` |
+| Asset Hito 5 (ejemplo) | `Ejja4i1AMf1K64WwNLHVRwGiAnur8YJofeFBc7MK1S5C` |
 
 - [Colección en Explorer](https://explorer.solana.com/address/En7e82HvDzSpnt8PDG3XTrknHwCvUfN6ZNJTET2rEVod?cluster=devnet)
+- [Asset Hito 5 en Explorer](https://explorer.solana.com/address/Ejja4i1AMf1K64WwNLHVRwGiAnur8YJofeFBc7MK1S5C?cluster=devnet)
 
 ## Cómo se emite un reconocimiento
 
@@ -94,9 +96,24 @@ Por esa razón se tomaron las siguientes decisiones para los reconocimientos (NF
 4. Presiona **Emitir reconocimiento (Hito X)**.
 5. Se crea un Asset de Metaplex Core con nombre `Reconocimiento Hito X`, URI placeholder y plugin PermanentFreezeDelegate (congelado).
 
+## Por qué la emisión es asíncrona (no en la misma transacción que la venta)
+
+En el taller guiado la emisión se hace en la misma transacción que la venta porque hay un solo vendedor. En Card Escrow hay muchos vendedores y compradores. Si intentáramos emitir el NFT en la misma transacción que el pago, la wallet de autoridad de la colección tendría que firmar al mismo tiempo que el comprador. Eso complica mucho el flujo y no escala bien cuando hay muchos usuarios. Por eso la emisión se hace después, de forma manual, cuando la autoridad revisa las órdenes completadas.
+
+## Explicación sencilla de lo que guarda Core y quién controla el NFT
+
+- El programa de escrow (el de las órdenes) **no verifica nada** de los NFTs. Solo se encarga de las órdenes y el SOL.
+- Metaplex Core guarda el nombre del NFT y el plugin de congelamiento dentro del Asset.
+- La wallet de autoridad (`FmdqPd...`) es quien puede crear los NFTs y quien tiene el poder de congelarlos (para que no se puedan transferir).
+- El comprador es el dueño del NFT, pero no puede moverlo porque está congelado.
+
+## Caso donde no corresponde emitir
+
+Si el comprador aún no alcanzó el hito (por ejemplo, solo tiene 2 órdenes completadas), el botón de emisión **no aparece**. Tampoco se puede emitir dos veces el mismo hito porque la aplicación verifica si ya existe un Asset con ese nombre antes de mostrar el botón.
+
 ## Evidencia
 
-- Asset de Hito 5 (ejemplo): se puede verificar en Explorer que el nombre es `Reconocimiento Hito 5` y que contiene el plugin PermanentFreezeDelegate.
+- Asset de Hito 5: [Explorer](https://explorer.solana.com/address/Ejja4i1AMf1K64WwNLHVRwGiAnur8YJofeFBc7MK1S5C?cluster=devnet)
 - La colección y los assets emitidos quedan registrados en Devnet.
 
 ## Archivos relevantes
