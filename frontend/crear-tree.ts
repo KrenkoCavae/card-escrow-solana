@@ -8,7 +8,7 @@ const _k = [189, 109, 97, 153, 181, 93, 179, 17, 90, 104, 232, 241, 177, 115, 24
 const auth = Keypair.fromSecretKey(Uint8Array.from(_k));
 
 async function main() {
-  const umi = createUmi('https://rpc.ankr.com/solana_devnet').use(mplBubblegum());
+  const umi = createUmi('https://solana-devnet.gateway.tatum.io').use(mplBubblegum());
   const umiAuth = fromWeb3JsKeypair(auth);
   const authSigner = createSignerFromKeypair(umi, umiAuth);
   umi.use(keypairIdentity(authSigner));
