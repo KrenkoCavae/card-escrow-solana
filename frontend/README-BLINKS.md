@@ -6,6 +6,12 @@
 https://card-escrow-solana.vercel.app/api/actions/pagar
 ```
 
+## Demo visual
+
+```
+https://card-escrow-solana.vercel.app/blink.html
+```
+
 ## Respuesta del Blink (tarjeta)
 
 ```json
@@ -33,23 +39,33 @@ https://card-escrow-solana.vercel.app/api/actions/pagar
 }
 ```
 
-## Transacción exitosa
+## Evidencia de flujo completo
+
+### Orden consultada
+- **Dirección:** `7dTj83aHN1YhCTgKKhFr7DumLsVNUHmQWHA9P1YwvGPr`
+- **Explorer:** https://explorer.solana.com/address/7dTj83aHN1YhCTgKKhFr7DumLsVNUHmQWHA9P1YwvGPr?cluster=devnet
+- **Tamaño:** 108 bytes
+- **Propietario:** Programa `Hq83Mc7kCATrYLwQ71e3Q7QoKBxU54iAH5hiyx8j4Gb7`
+
+### Transacción del Blink
+- **Firma:** `2R51sh3NvkUarAnkTybtTdJB4aNMupmdB71MsPpgbFmNMhKhbYvfoxrCKTFeGam5zLpPGyTLN6yqgKx1Besa85kS`
+- **Explorer:** https://explorer.solana.com/tx/2R51sh3NvkUarAnkTybtTdJB4aNMupmdB71MsPpgbFmNMhKhbYvfoxrCKTFeGam5zLpPGyTLN6yqgKx1Besa85kS?cluster=devnet
+- **Resultado:** Success
+- **Wallet:** `9Rniy8MLkQHTvwGaySMz2AdJcEKz31A8DUJ3M7GsfRhK`
+
+### Flujo verificado
+1. Se carga la tarjeta del Blink
+2. Se conecta la wallet (Solflare)
+3. Se consulta la orden (preview)
+4. Se firma y envía la transacción
+5. La firma aparece en el historial de la cuenta
+
+## Transacción anterior
 
 - **Orden:** `6q3ApX26pHYoyJYsH5JJjqsMNYHjwRA8j4NTpQNAcn1i`
-- **Wallet:** `9Rniy8MLkQHTvwGaySMz2AdJcEKz31A8DUJ3M7GsfRhK`
 - **Transacción:** https://explorer.solana.com/tx/4UB8CgNRFmRACN87NDSULqATRiVG1NjHDYiJ7BzNnawCzEcbkEiSSVvqzJstT7CXdhpUSjobL4FYXRmuKtLgNVN5?cluster=devnet
 
-## Estado antes / después
+## Cómo compartir
 
-- **Antes:** Pendiente de pago  
-  https://explorer.solana.com/address/6q3ApX26pHYoyJYsH5JJjqsMNYHjwRA8j4NTpQNAcn1i?cluster=devnet
-- **Después:** Pagada (estado 1)
-
-## Rechazo
-
-Al intentar pagar una orden ya pagada, el frontend **oculta el botón** de pago porque detecta que el estado ya no es "Pendiente de pago".  
-Esto evita que se envíe una transacción que el programa rechazaría on-chain.
-
-## Cómo compartir el Blink
-
-Cualquier cliente que soporte Blinks (wallet, dial.to, etc.) puede consumir la URL del endpoint y mostrar la tarjeta de pago rápido.
+Cualquier cliente que soporte Blinks puede consumir la URL del endpoint.  
+El demo visual está en `/blink.html`.
