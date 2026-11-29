@@ -22,8 +22,26 @@ function getUmi() {
   return umi;
 }
 
-export async function hitoYaEmitido(_comprador: string, _hito: number): Promise<boolean> {
-  return false;
+/** Consulta DAS para ver si el comprador ya tiene un cNFT del hito. */
+export async function hitoYaEmitido(comprador: string, hito: number): Promise<boolean> {
+  try {
+    const res = await fetch(HELIUS_RPC, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: '1',
+        method: 'getAssetsByOwner',
+        params: { ownerAddress: comprador },
+      }),
+    });
+    const json = await res.json();
+    const items: any[] = json.result?.items ?? [];
+    const nombre = `Reconocimiento Hito ${hito}`;
+    return items.some((a) => a.content?.metadata?.name === nombre);
+  } catch {
+    return false;
+  }
 }
 
 export async function emitirCnft(comprador: string, hito: number): Promise<string> {
