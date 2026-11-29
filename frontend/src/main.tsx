@@ -11,7 +11,7 @@ import { obtenerCarta } from './cartas';
 import { Condicion } from './generated/types';
 import { getAta, buildCashbackInstructions, calcularCashback } from './cashback';
 import { TOKEN_2022_PROGRAM_ID, getAccount } from '@solana/spl-token';
-import { HITOS, hitoYaEmitido, listarReconocimientos } from './reconocimientos';
+import { HITOS, hitoYaEmitido, listarReconocimientos, crearInstruccionReconocimiento } from './reconocimientos';
 import { getOrdenDecoder } from './generated';
 import './style.css';
 
@@ -376,6 +376,7 @@ function DetalleOrden({
   }
 
   const puedeEnviarCashback = actor === CARTA_DELEGATE.toBase58() && order.data.comprador && order.data.comprador !== CARTA_DELEGATE.toBase58();
+  const puedeEmitirReconocimiento = actor === RECONOCIMIENTO_AUTHORITY.toBase58() && hitoPendiente !== null;
 
   function perform(action: Action) {
     void run(async () => {
@@ -417,6 +418,23 @@ function DetalleOrden({
     });
   }
 
+  function emitirReconocimiento() {
+    void run(async () => {
+      if (!order?.data.comprador || hitoPendiente === null) return;
+      const wallet = getWallet();
+      if (!wallet || actor !== RECONOCIMIENTO_AUTHORITY.toBase58()) throw new Error('Conecta la wallet de reconocimientos');
+      const { instruction, assetKeypair } = await crearInstruccionReconocimiento(order.data.comprador, hitoPendiente, RECONOCIMIENTO_AUTHORITY);
+      const tip = await rpc.getLatestBlockhash();
+      const tx = new Transaction({ feePayer: RECONOCIMIENTO_AUTHORITY, ...tip }).add(instruction);
+      tx.partialSign(assetKeypair);
+      const signed = await wallet.signTransaction(tx);
+      const sig = await rpc.sendRawTransaction(signed.serialize());
+      setSignature(sig);
+      setToast({ text: `Reconocimiento de hito ${hitoPendiente} emitido`, type: 'success' });
+      setHitoPendiente(null);
+    });
+  }
+
   return (
     <section>
       <h2>Detalle de la orden</h2>
@@ -445,6 +463,9 @@ function DetalleOrden({
             ))}
             {puedeEnviarCashback && (
               <button disabled={busy} onClick={enviarCashback}>Enviar cashback</button>
+            )}
+            {puedeEmitirReconocimiento && (
+              <button disabled={busy} onClick={emitirReconocimiento}>Emitir reconocimiento (hito {hitoPendiente})</button>
             )}
           </div>
         </div>
