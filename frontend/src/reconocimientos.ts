@@ -34,7 +34,7 @@ export async function crearInstruccionReconocimiento(
 
   const builder = create(umi, {
     asset,
-    collection: COLLECTION,
+    collection: { publicKey: COLLECTION },
     name: `Reconocimiento Hito ${hito}`,
     uri: 'https://arweave.net/placeholder',
     owner: publicKey(comprador),
