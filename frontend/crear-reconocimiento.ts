@@ -12,7 +12,7 @@ async function main() {
   umi.use(keypairIdentity(umi.eddsa.createKeypairFromSecretKey(keypair.secretKey)));
 
   const asset = generateSigner(umi);
-  const collection = publicKey('En7e82HvDzSpnt8PDG3XTrknHwCvUfN6ZNJTET2rEVod');
+  const collection = publicKey('ArGcnhVmLkEyttYDGd7N5MXBCmSRqkXWJB3nVeBtCxNF');
 
   await create(umi, {
     asset,
@@ -22,7 +22,7 @@ async function main() {
     owner: publicKey('6aUL6YvZeHZwwLbyKjfWczkUhbewxxb1zwGqcssHpRcg'),
   }).sendAndConfirm(umi);
 
-  console.log('Asset creado en colección:', asset.publicKey);
+  console.log('Asset creado en nueva colección:', asset.publicKey);
 }
 
 main().catch(console.error);
