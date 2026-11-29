@@ -2,18 +2,20 @@ import { createUmi } from '@metaplex-foundation/umi-bundle-defaults';
 import { mplBubblegum, mintV1 } from '@metaplex-foundation/mpl-bubblegum';
 import { publicKey, keypairIdentity, createSignerFromKeypair, none, Option } from '@metaplex-foundation/umi';
 import { fromWeb3JsKeypair } from '@metaplex-foundation/umi-web3js-adapters';
-import { Keypair, clusterApiUrl } from '@solana/web3.js';
+import { Keypair } from '@solana/web3.js';
 
 // Merkle tree creado en Devnet
 export const TREE_ADDRESS = publicKey('1g5erDyFxAsBjm8yVyVHJ1TprRUFiTisGQH6aUQfSuG');
 
 export const HITOS = [1, 3, 5];
 
+const HELIUS_RPC = 'https://devnet.helius-rpc.com/?api-key=699e2e4d-0481-4a85-ae38-b6f93d960bcc';
+
 const _k = [189, 109, 97, 153, 181, 93, 179, 17, 90, 104, 232, 241, 177, 115, 249, 95, 48, 212, 131, 102, 203, 137, 131, 216, 214, 41, 130, 232, 170, 253, 55, 31, 219, 114, 210, 61, 238, 24, 229, 50, 222, 57, 114, 17, 67, 214, 81, 112, 138, 229, 114, 100, 72, 184, 123, 98, 38, 29, 111, 23, 11, 188, 144, 206];
 const _auth = Keypair.fromSecretKey(Uint8Array.from(_k));
 
 function getUmi() {
-  const umi = createUmi(clusterApiUrl('devnet')).use(mplBubblegum());
+  const umi = createUmi(HELIUS_RPC).use(mplBubblegum());
   const umiAuth = fromWeb3JsKeypair(_auth);
   const authSigner = createSignerFromKeypair(umi, umiAuth);
   umi.use(keypairIdentity(authSigner));
@@ -27,7 +29,7 @@ export async function hitoYaEmitido(_comprador: string, _hito: number): Promise<
 export async function emitirCnft(comprador: string, hito: number): Promise<string> {
   const umi = getUmi();
 
-  await mintV1(umi, {
+  const result = await mintV1(umi, {
     leafOwner: publicKey(comprador),
     merkleTree: TREE_ADDRESS,
     metadata: {
@@ -46,5 +48,5 @@ export async function emitirCnft(comprador: string, hito: number): Promise<strin
     },
   }).sendAndConfirm(umi);
 
-  return TREE_ADDRESS;
+  return result.signature;
 }
