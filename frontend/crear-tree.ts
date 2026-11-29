@@ -17,12 +17,14 @@ async function main() {
 
   console.log('Creando Merkle tree con wallet:', auth.publicKey.toBase58());
 
-  await createTree(umi, {
+  const builder = await createTree(umi, {
     merkleTree,
     maxDepth: 14,
     maxBufferSize: 64,
     canopyDepth: 0,
-  }).sendAndConfirm(umi);
+  });
+
+  await builder.sendAndConfirm(umi);
 
   console.log('\nMerkle tree creado:');
   console.log(merkleTree.publicKey);
