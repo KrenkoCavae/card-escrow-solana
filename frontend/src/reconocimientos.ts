@@ -32,9 +32,9 @@ export async function crearInstruccionReconocimiento(
 
   const authoritySigner = createNoopSigner(publicKey(authority.toBase58()));
 
+  // Sin colección para aislar el error
   const builder = create(umi, {
     asset,
-    collection: { publicKey: COLLECTION },
     name: `Reconocimiento Hito ${hito}`,
     uri: 'https://arweave.net/placeholder',
     owner: publicKey(comprador),
