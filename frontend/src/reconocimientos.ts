@@ -3,7 +3,7 @@ import { mplCore, fetchAssetsByCollection } from '@metaplex-foundation/mpl-core'
 import { publicKey } from '@metaplex-foundation/umi';
 import { clusterApiUrl } from '@solana/web3.js';
 
-export const COLLECTION = publicKey('En7e82HvDzSpnt8PDG3XTrknHwCvUfN6ZNJTET2rEVod');
+export const COLLECTION = publicKey('ArGcnhVmLkEyttYDGd7N5MXBCmSRqkXWJB3nVeBtCxNF');
 export const HITOS = [1, 3, 5];
 
 export async function listarReconocimientos(comprador: string) {
