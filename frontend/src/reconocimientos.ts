@@ -49,7 +49,7 @@ export async function emitirReconocimientoUmi(
       {
         type: 'PermanentFreezeDelegate',
         frozen: true,
-        authority: { type: 'Address', address: authSigner.publicKey },
+        authority: { type: 'None' },
       },
     ],
   }).sendAndConfirm(umi);
