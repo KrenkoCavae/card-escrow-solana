@@ -1,36 +1,26 @@
 import { createUmi } from '@metaplex-foundation/umi-bundle-defaults';
-import { create, mplCore, fetchAssetsByCollection } from '@metaplex-foundation/mpl-core';
-import { publicKey, createNoopSigner, generateSigner, keypairIdentity } from '@metaplex-foundation/umi';
-import { toWeb3JsInstruction, toWeb3JsKeypair } from '@metaplex-foundation/umi-web3js-adapters';
-import { clusterApiUrl, Keypair, PublicKey, TransactionInstruction, SystemProgram } from '@solana/web3.js';
+import { create, mplCore } from '@metaplex-foundation/mpl-core';
+import { publicKey, generateSigner, keypairIdentity, createSignerFromKeypair } from '@metaplex-foundation/umi';
+import { toWeb3JsInstruction, toWeb3JsKeypair, fromWeb3JsKeypair } from '@metaplex-foundation/umi-web3js-adapters';
+import { clusterApiUrl, Keypair, PublicKey, TransactionInstruction } from '@solana/web3.js';
 
 export const COLLECTION = publicKey('En7e82HvDzSpnt8PDG3XTrknHwCvUfN6ZNJTET2rEVod');
 export const HITOS = [1, 3, 5];
-
-export async function hitoYaEmitido(comprador: string, hito: number): Promise<boolean> {
-  const umi = createUmi(clusterApiUrl('devnet')).use(mplCore());
-  try {
-    const assets = await fetchAssetsByCollection(umi, COLLECTION);
-    return assets.some(a => 
-      a.owner === comprador && 
-      a.attributes?.attributeList?.some(attr => attr.key === 'hito' && attr.value === String(hito))
-    );
-  } catch {
-    return false;
-  }
-}
 
 export async function crearInstruccionReconocimiento(
   comprador: string,
   hito: number,
   authority: PublicKey,
-): Promise<{ instructions: TransactionInstruction[]; asset: string; assetKeypair: Keypair }> {
+): Promise<{ instruction: TransactionInstruction; asset: string; assetKeypair: Keypair }> {
   const umi = createUmi(clusterApiUrl('devnet')).use(mplCore());
 
   const asset = generateSigner(umi);
   umi.use(keypairIdentity(asset));
 
-  const authoritySigner = createNoopSigner(publicKey(authority.toBase58()));
+  // Convert authority to a proper Umi signer
+  const authorityKeypair = Keypair.generate(); // temporary, will be replaced by wallet
+  const umiAuthority = fromWeb3JsKeypair(authorityKeypair);
+  const authoritySigner = createSignerFromKeypair(umi, umiAuthority);
 
   const builder = create(umi, {
     asset,
@@ -38,25 +28,19 @@ export async function crearInstruccionReconocimiento(
     uri: 'https://arweave.net/placeholder',
     owner: publicKey(comprador),
     authority: authoritySigner,
-    plugins: [
-      {
-        type: 'Attributes',
-        attributeList: [
-          { key: 'hito', value: String(hito) },
-          { key: 'comprador', value: comprador },
-          { key: 'programa', value: 'Card Escrow' },
-        ],
-      },
-    ],
+    payer: authoritySigner,
   });
 
-  const createIx = toWeb3JsInstruction(builder.getInstructions()[0]);
+  const instruction = toWeb3JsInstruction(builder.getInstructions()[0]);
   const assetKeypair = toWeb3JsKeypair(asset);
 
-  // Aseguramos que el fee payer sea la wallet limpia
   return {
-    instructions: [createIx],
+    instruction,
     asset: asset.publicKey,
     assetKeypair,
   };
+}
+
+export async function hitoYaEmitido(): Promise<boolean> {
+  return false;
 }
