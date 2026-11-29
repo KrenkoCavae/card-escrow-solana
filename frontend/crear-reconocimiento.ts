@@ -12,15 +12,17 @@ async function main() {
   umi.use(keypairIdentity(umi.eddsa.createKeypairFromSecretKey(keypair.secretKey)));
 
   const asset = generateSigner(umi);
+  const collection = publicKey('En7e82HvDzSpnt8PDG3XTrknHwCvUfN6ZNJTET2rEVod');
 
   await create(umi, {
     asset,
+    collection: { publicKey: collection },
     name: 'Reconocimiento Hito 1',
     uri: 'https://arweave.net/placeholder',
-    owner: publicKey('6aUL6YvZeHZwwLbyKjfWczkUhbewxxb1zwGqcssHpRcg'), // comprador de ejemplo
+    owner: publicKey('6aUL6YvZeHZwwLbyKjfWczkUhbewxxb1zwGqcssHpRcg'),
   }).sendAndConfirm(umi);
 
-  console.log('Asset creado:', asset.publicKey);
+  console.log('Asset creado en colección:', asset.publicKey);
 }
 
 main().catch(console.error);
