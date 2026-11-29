@@ -372,21 +372,28 @@ function DetalleOrden({
 }) {
   const [order, setOrder] = useState<{ key: string; data: Order } | null>(null);
   const [hitoPendiente, setHitoPendiente] = useState<number | null>(null);
+  const [hitoYaEmitidoNum, setHitoYaEmitidoNum] = useState<number | null>(null);
 
   async function load() {
     const data = await readOrder(ordenKey);
     setOrder({ key: ordenKey, data });
+    setHitoPendiente(null);
+    setHitoYaEmitidoNum(null);
     if (data.comprador && data.comprador !== CARTA_DELEGATE.toBase58() && data.estado === 2) {
       const mis = await listarMisOrdenes(data.comprador);
       const completadas = mis.filter(o => o.rol === 'comprador' && o.data.estado === 2).length;
       for (const h of HITOS) {
-        if (completadas >= h && !(await hitoYaEmitido(data.comprador, h))) {
-          setHitoPendiente(h);
-          return;
+        if (completadas >= h) {
+          const ya = await hitoYaEmitido(data.comprador, h);
+          if (ya) {
+            setHitoYaEmitidoNum(h);
+          } else {
+            setHitoPendiente(h);
+            return;
+          }
         }
       }
     }
-    setHitoPendiente(null);
   }
 
   useEffect(() => { void load(); }, [ordenKey]);
@@ -405,6 +412,7 @@ function DetalleOrden({
 
   const puedeEnviarCashback = actor === CARTA_DELEGATE.toBase58() && order.data.comprador && order.data.comprador !== CARTA_DELEGATE.toBase58();
   const puedeEmitirReconocimiento = actor === RECONOCIMIENTO_AUTHORITY.toBase58() && hitoPendiente !== null;
+  const yaEmitido = actor === RECONOCIMIENTO_AUTHORITY.toBase58() && hitoYaEmitidoNum !== null;
 
   function perform(action: Action) {
     void run(async () => {
@@ -453,6 +461,7 @@ function DetalleOrden({
       const asset = await emitirCnft(order.data.comprador, hitoPendiente);
       setToast({ text: `Reconocimiento de hito ${hitoPendiente} emitido: ${asset}`, type: 'success' });
       setHitoPendiente(null);
+      setHitoYaEmitidoNum(hitoPendiente);
     });
   }
 
@@ -493,6 +502,12 @@ function DetalleOrden({
           Emitir reconocimiento cNFT (hito {hitoPendiente})
         </button>
       )}
+
+      {yaEmitido && (
+        <button disabled style={{ marginTop: '0.8rem', background: '#9CA3AF', color: '#374151', cursor: 'not-allowed' }}>
+          Cuenta con cNFT Hito {hitoYaEmitidoNum}
+        </button>
+      )}
     </section>
   );
 }
@@ -512,28 +527,38 @@ function Publicar({ actor, busy, run, setSignature, setMessage, activeWallet }: 
       if (!wallet) throw new Error('Wallet no disponible');
       const { key, instruction } = publish(actor, idCarta, esFoil, condicion as Condicion, precio, envio);
       await send(wallet, actor, instruction, setSignature);
-      setMessage(`Orden publicada: ${key}`);
+      setMessage('Orden publicada: ' + key);
     });
   }
 
   return (
     <section>
       <h2>Publicar carta</h2>
-      <form onSubmit={submit} style={{ maxWidth: '420px', display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
-        <label>Carta
+      <form onSubmit={submit}>
+        <label>
+          Carta
           <select value={idCarta} onChange={e => setIdCarta(Number(e.target.value))}>
             {[1,2,3,4,5].map(i => <option key={i} value={i}>{obtenerCarta(i)?.nombre}</option>)}
           </select>
         </label>
-        <label><input type="checkbox" checked={esFoil} onChange={e => setEsFoil(e.target.checked)} /> Foil</label>
-        <label>Condición
+        <label>
+          <input type="checkbox" checked={esFoil} onChange={e => setEsFoil(e.target.checked)} /> Foil
+        </label>
+        <label>
+          Condición
           <select value={condicion} onChange={e => setCondicion(Number(e.target.value))}>
             {condiciones.map((c, i) => <option key={i} value={i}>{c}</option>)}
           </select>
         </label>
-        <label>Precio (SOL) <input value={precio} onChange={e => setPrecio(e.target.value)} /></label>
-        <label>Envío (SOL) <input value={envio} onChange={e => setEnvio(e.target.value)} /></label>
-        <button disabled={busy || !actor}>Publicar</button>
+        <label>
+          Precio (SOL)
+          <input value={precio} onChange={e => setPrecio(e.target.value)} />
+        </label>
+        <label>
+          Envío (SOL)
+          <input value={envio} onChange={e => setEnvio(e.target.value)} />
+        </label>
+        <button disabled={busy} type="submit">Publicar</button>
       </form>
     </section>
   );
@@ -545,9 +570,11 @@ function MisOrdenes({ actor, busy, run, setSignature, setMessage, activeWallet }
   async function cargar() {
     if (!actor) return;
     if (actor === RECONOCIMIENTO_AUTHORITY.toBase58()) {
-      setOrdenes(await listarOrdenesCompletadas());
+      const list = await listarOrdenesCompletadas();
+      setOrdenes(list);
     } else {
-      setOrdenes(await listarMisOrdenes(actor));
+      const list = await listarMisOrdenes(actor);
+      setOrdenes(list);
     }
   }
 
@@ -555,15 +582,26 @@ function MisOrdenes({ actor, busy, run, setSignature, setMessage, activeWallet }
 
   return (
     <section>
-      <h2>{actor === RECONOCIMIENTO_AUTHORITY.toBase58() ? 'Órdenes completadas (admin)' : 'Mis órdenes'}</h2>
-      <button disabled={busy} onClick={() => void run(cargar)}>Actualizar</button>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <h2>{actor === RECONOCIMIENTO_AUTHORITY.toBase58() ? 'Órdenes completadas (admin)' : 'Mis órdenes'}</h2>
+        <button disabled={busy} onClick={() => void run(cargar)}>Actualizar</button>
+      </div>
       {ordenes.length === 0 && <p>No hay órdenes.</p>}
-      {ordenes.map(({ key, data, rol }) => (
-        <div key={key} style={{ borderBottom: '1px solid #E2E8F0', padding: '0.6rem 0' }}>
-          <strong>{obtenerCarta(data.idCarta)?.nombre}</strong> — {rol} — {states[data.estado]}
-          <div><a href={`#/orden/${key}`}><button className="secondary">Ver</button></a></div>
-        </div>
-      ))}
+      <div className="grid-catalogo">
+        {ordenes.map(({ key, data, rol }) => {
+          const carta = obtenerCarta(data.idCarta);
+          return (
+            <div key={key} className="card-oferta">
+              <CartaVisual idCarta={data.idCarta} esFoil={data.esFoil} />
+              <h3>{carta?.nombre ?? 'Carta'}</h3>
+              <TagsCarta esFoil={data.esFoil} condicion={data.condicion} />
+              <p>Estado: {states[data.estado]}</p>
+              <p>Rol: {rol}</p>
+              <a href={`#/orden/${key}`}><button style={{ width: '100%' }}>Ver detalle</button></a>
+            </div>
+          );
+        })}
+      </div>
     </section>
   );
 }
@@ -574,27 +612,24 @@ function MiPerfil({ actor }: { actor: string }) {
   useEffect(() => {
     if (!actor) return;
     void (async () => {
-      const mis = await listarMisOrdenes(actor);
-      const compras = mis.filter(o => o.rol === 'comprador');
-      const ventas = mis.filter(o => o.rol === 'vendedor');
-      setStats({
-        compras: compras.length,
-        ventas: ventas.length,
-        completadas: mis.filter(o => o.data.estado === 2).length,
-      });
+      const list = await listarMisOrdenes(actor);
+      const compradas = list.filter(o => o.rol === 'comprador' && o.data.estado === 2).length;
+      const vendidas = list.filter(o => o.rol === 'vendedor' && o.data.estado === 2).length;
+      setStats({ compradas, vendidas });
     })();
   }, [actor]);
 
   if (!actor) return <section><p>Conecta una wallet para ver tu perfil.</p></section>;
-  if (!stats) return <section><p>Cargando…</p></section>;
 
   return (
     <section>
       <h2>Mi Perfil</h2>
-      <p>Compras: {stats.compras} · Ventas: {stats.ventas} · Completadas: {stats.completadas}</p>
+      <div className="grid-catalogo">
+        <div className="card-oferta"><h3>Cartas compradas</h3><p>{stats?.compradas ?? '—'}</p></div>
+        <div className="card-oferta"><h3>Cartas vendidas</h3><p>{stats?.vendidas ?? '—'}</p></div>
+      </div>
     </section>
   );
 }
 
 createRoot(document.getElementById('root')!).render(<App />);
-
