@@ -5,14 +5,12 @@ import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { PublicKey, Transaction } from '@solana/web3.js';
 import { createRoot } from 'react-dom/client';
-import { actionInstruction, condiciones, explorer, formatSol, getCashbackIxs, getWallet, getAvailableWallets, listarMisOrdenes, listarOfertas, program, publish, readOrder, send, states, CASHBACK_PORCENTAJE, CARTA_MINT, CARTA_DELEGATE, RECONOCIMIENTO_AUTHORITY, rpc } from './chain';
+import { actionInstruction, condiciones, explorer, formatSol, getCashbackIxs, getWallet, getAvailableWallets, listarMisOrdenes, listarOfertas, program, publish, readOrder, send, states, CASHBACK_PORCENTAJE, CARTA_MINT, CARTA_DELEGATE, rpc } from './chain';
 import type { Action, Order, Wallet } from './chain';
 import { obtenerCarta } from './cartas';
 import { Condicion } from './generated/types';
 import { getAta, buildCashbackInstructions, calcularCashback } from './cashback';
 import { TOKEN_2022_PROGRAM_ID, getAccount } from '@solana/spl-token';
-import { HITOS, hitoYaEmitido, listarReconocimientos, emitirReconocimientoUmi } from './reconocimientos';
-import { crearCnftReconocimiento } from './reconocimientosCnft';
 import { getOrdenDecoder } from './generated';
 import './style.css';
 
@@ -372,22 +370,10 @@ function DetalleOrden({
   activeWallet: Wallet | null;
 }) {
   const [order, setOrder] = useState<{ key: string; data: Order } | null>(null);
-  const [hitoPendiente, setHitoPendiente] = useState<number | null>(null);
 
   async function load() {
     const data = await readOrder(ordenKey);
     setOrder({ key: ordenKey, data });
-    if (data.comprador && data.comprador !== CARTA_DELEGATE.toBase58() && data.estado === 2) {
-      const mis = await listarMisOrdenes(data.comprador);
-      const completadas = mis.filter(o => o.rol === 'comprador' && o.data.estado === 2).length;
-      for (const h of HITOS) {
-        if (completadas >= h && !(await hitoYaEmitido(data.comprador, h))) {
-          setHitoPendiente(h);
-          return;
-        }
-      }
-    }
-    setHitoPendiente(null);
   }
 
   useEffect(() => { void load(); }, [ordenKey]);
@@ -405,7 +391,6 @@ function DetalleOrden({
   }
 
   const puedeEnviarCashback = actor === CARTA_DELEGATE.toBase58() && order.data.comprador && order.data.comprador !== CARTA_DELEGATE.toBase58();
-  const puedeEmitirReconocimiento = actor === RECONOCIMIENTO_AUTHORITY.toBase58() && hitoPendiente !== null;
 
   function perform(action: Action) {
     void run(async () => {
@@ -447,78 +432,42 @@ function DetalleOrden({
     });
   }
 
-  function emitirReconocimiento() {
-    void run(async () => {
-      if (!order?.data.comprador || hitoPendiente === null) return;
-      if (actor !== RECONOCIMIENTO_AUTHORITY.toBase58()) throw new Error('Conecta la wallet de reconocimientos');
-      const asset = await emitirReconocimientoUmi(order.data.comprador, hitoPendiente);
-      setToast({ text: `Reconocimiento de hito ${hitoPendiente} emitido: ${asset}`, type: 'success' });
-      setHitoPendiente(null);
-    });
-  }
-
-  function emitirCnft() {
-    void run(async () => {
-      if (!order?.data.comprador || hitoPendiente === null) return;
-      if (actor !== RECONOCIMIENTO_AUTHORITY.toBase58()) throw new Error('Conecta la wallet de reconocimientos');
-
-      const wallet = activeWallet || getWallet();
-      if (!wallet) throw new Error('Conecta una wallet');
-
-      const ix = await crearCnftReconocimiento(
-        wallet,                    // ← aquí va la wallet, no new PublicKey
-        order.data.comprador,
-        hitoPendiente,
-      );
-
-      const tip = await rpc.getLatestBlockhash();
-      const tx = new Transaction({ feePayer: new PublicKey(actor), ...tip }).add(ix);
-      const signed = await wallet.signTransaction(tx);
-      const sig = await rpc.sendRawTransaction(signed.serialize());
-      setSignature(sig);
-      setToast({ text: `cNFT de hito ${hitoPendiente} emitido`, type: 'success' });
-      setHitoPendiente(null);
-    });
-  }
-
+  const carta = obtenerCarta(order.data.idCarta);
 
   return (
     <section>
       <h2>Detalle de la orden</h2>
       <div style={{ display: 'flex', gap: '1.5rem', flexWrap: 'wrap', alignItems: 'flex-start' }}>
-        <div style={{ width: 220, flexShrink: 0 }}>
+        <div style={{ maxWidth: 280 }}>
           <CartaVisual idCarta={order.data.idCarta} esFoil={order.data.esFoil} />
         </div>
-        <div style={{ flex: 1, minWidth: 220 }}>
-          <h3>{obtenerCarta(order.data.idCarta)?.nombre}</h3>
+        <div>
+          <h3>{carta?.nombre ?? 'Carta'}</h3>
           <TagsCarta esFoil={order.data.esFoil} condicion={order.data.condicion} />
-          <dl style={{ marginTop: '0.8rem' }}>
-            <dt>Precio</dt><dd>{formatSol(order.data.precio)}</dd>
-            <dt>Envío</dt><dd>{formatSol(order.data.envio)}</dd>
-            <dt>Total</dt><dd><strong>{formatSol(order.data.precio + order.data.envio)}</strong></dd>
-            <dt>Cashback</dt><dd>{CASHBACK_PORCENTAJE}% en CartaCoin</dd>
-            <dt>Estado</dt><dd className="status">{states[order.data.estado]}</dd>
-            <dt>Vendedor</dt><dd>{order.data.vendedor}</dd>
-            {order.data.estado !== 0 && <><dt>Comprador</dt><dd>{order.data.comprador}</dd></>}
-          </dl>
-          <div className="actions">
-            {available.map(a => (
-              <button key={a} className={buttonClass[a]} disabled={busy} onClick={() => perform(a)}>
-                {buttonIcon[a] && <span>{buttonIcon[a]}</span>}
-                {actions[a]}
-              </button>
-            ))}
-            {puedeEnviarCashback && (
-              <button disabled={busy} onClick={enviarCashback}>Enviar cashback</button>
-            )}
-            {puedeEmitirReconocimiento && (
-              <>
-                <button disabled={busy} onClick={emitirReconocimiento}>Emitir reconocimiento (hito {hitoPendiente})</button>
-                <button disabled={busy} onClick={emitirCnft} style={{ marginLeft: '0.5rem' }}>Emitir cNFT (hito {hitoPendiente})</button>
-              </>
-            )}
-          </div>
+          <p><strong>Precio:</strong> {formatSol(order.data.precio)}</p>
+          <p><strong>Estado:</strong> {states[order.data.estado]}</p>
+          <p><strong>Vendedor:</strong> {order.data.vendedor.slice(0, 6)}…{order.data.vendedor.slice(-4)}</p>
+          {order.data.comprador && <p><strong>Comprador:</strong> {order.data.comprador.slice(0, 6)}…{order.data.comprador.slice(-4)}</p>}
+          <p><a href={explorer('address', ordenKey)} target="_blank" rel="noreferrer">Ver en Explorer</a></p>
         </div>
+      </div>
+
+      <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap', marginTop: '1.2rem' }}>
+        {available.map(a => (
+          <button
+            key={a}
+            className={buttonClass[a]}
+            disabled={busy}
+            onClick={() => perform(a)}
+          >
+            {buttonIcon[a]} {actions[a]}
+          </button>
+        ))}
+        {puedeEnviarCashback && (
+          <button disabled={busy} onClick={enviarCashback}>
+            Enviar cashback
+          </button>
+        )}
       </div>
     </section>
   );
@@ -531,62 +480,50 @@ function Publicar({
   busy: boolean;
   run: (fn: () => Promise<void>) => void;
   setSignature: (s: string) => void;
-  setMessage: (m: string) => void;
+  setMessage: (s: string) => void;
   activeWallet: Wallet | null;
 }) {
   const [idCarta, setIdCarta] = useState(1);
   const [esFoil, setEsFoil] = useState(false);
-  const [condicion, setCondicion] = useState<Condicion>(Condicion.Mint);
-  const [price, setPrice] = useState('0.01');
-  const [shipping, setShipping] = useState('0.002');
+  const [condicion, setCondicion] = useState(0);
+  const [precio, setPrecio] = useState('0.1');
 
-  function submit(e: FormEvent) {
+  function onSubmit(e: FormEvent) {
     e.preventDefault();
     void run(async () => {
-      if (!actor) throw new Error('Conecta una wallet');
       const wallet = activeWallet || getWallet();
-      if (!wallet) throw new Error('Wallet no disponible');
-      setSignature('');
-      const { key, instruction } = publish(actor, idCarta, esFoil, condicion, price, shipping);
-      await send(wallet, actor, instruction, setSignature);
-      setMessage('Publicación confirmada');
-      location.hash = `#/orden/${key}`;
+      if (!wallet || !actor) throw new Error('Conecta una wallet');
+      const lamports = BigInt(Math.round(parseFloat(precio) * 1e9));
+      const sig = await publish(wallet, actor, idCarta, esFoil, condicion as Condicion, lamports);
+      setSignature(sig);
+      setMessage('Oferta publicada');
     });
   }
 
   return (
     <section>
       <h2>Publicar oferta</h2>
-      <form onSubmit={submit}>
-        <div className="amounts">
-          <div className="form-field">
-            <label>Carta</label>
-            <select value={idCarta} onChange={e => setIdCarta(Number(e.target.value))}>
-              {[1,2,3,4,5].map(id => <option key={id} value={id}>{obtenerCarta(id)?.nombre}</option>)}
-            </select>
-          </div>
-          <div className="form-field">
-            <label>Condición</label>
-            <select value={condicion} onChange={e => setCondicion(Number(e.target.value) as Condicion)}>
-              {condiciones.map((n, i) => <option key={i} value={i}>{n}</option>)}
-            </select>
-          </div>
-          <div className="checkbox-field">
-            <input type="checkbox" id="foil" checked={esFoil} onChange={e => setEsFoil(e.target.checked)} />
-            <label htmlFor="foil" style={{ margin: 0 }}>Foil</label>
-          </div>
-          <div className="form-field">
-            <label>Precio (SOL)</label>
-            <input value={price} onChange={e => setPrice(e.target.value)} required />
-          </div>
-          <div className="form-field">
-            <label>Envío (SOL)</label>
-            <input value={shipping} onChange={e => setShipping(e.target.value)} required />
-          </div>
-        </div>
-        <div className="actions">
-          <button disabled={busy || !actor}>Publicar</button>
-        </div>
+      <form onSubmit={onSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '0.8rem', maxWidth: 400 }}>
+        <label>
+          Carta
+          <select value={idCarta} onChange={e => setIdCarta(Number(e.target.value))}>
+            {[1, 2, 3, 4, 5].map(i => <option key={i} value={i}>Carta {i}</option>)}
+          </select>
+        </label>
+        <label>
+          <input type="checkbox" checked={esFoil} onChange={e => setEsFoil(e.target.checked)} /> Foil
+        </label>
+        <label>
+          Condición
+          <select value={condicion} onChange={e => setCondicion(Number(e.target.value))}>
+            {condiciones.map((c, i) => <option key={i} value={i}>{c}</option>)}
+          </select>
+        </label>
+        <label>
+          Precio (SOL)
+          <input type="number" step="0.01" min="0" value={precio} onChange={e => setPrecio(e.target.value)} />
+        </label>
+        <button disabled={busy || !actor} type="submit">Publicar</button>
       </form>
     </section>
   );
@@ -599,239 +536,52 @@ function MisOrdenes({
   busy: boolean;
   run: (fn: () => Promise<void>) => void;
   setSignature: (s: string) => void;
-  setMessage: (m: string) => void;
+  setMessage: (s: string) => void;
   activeWallet: Wallet | null;
 }) {
-  const [ordenes, setOrdenes] = useState<{ key: string; data: Order; rol: 'vendedor' | 'comprador' }[]>([]);
-  const [completadas, setCompletadas] = useState<{ key: string; data: Order }[]>([]);
-  const esAdmin = actor === RECONOCIMIENTO_AUTHORITY.toBase58();
+  const [ordenes, setOrdenes] = useState<{ key: string; data: Order; rol: string }[]>([]);
 
   async function cargar() {
-    if (!actor) {
-      setOrdenes([]);
-      setCompletadas([]);
-      return;
-    }
-    if (esAdmin) {
-      const accounts = await rpc.getProgramAccounts(program, { filters: [{ dataSize: 8 + 100 }] });
-      const decoder = getOrdenDecoder();
-      const list: { key: string; data: Order }[] = [];
-      for (const { pubkey, account } of accounts) {
-        try {
-          const data = decoder.decode(account.data);
-          if (data.estado === 2) list.push({ key: pubkey.toBase58(), data });
-        } catch { /* ignore */ }
-      }
-      setCompletadas(list);
-    } else {
-      setOrdenes(await listarMisOrdenes(actor));
-    }
+    if (!actor) return;
+    setOrdenes(await listarMisOrdenes(actor));
   }
 
   useEffect(() => { void cargar(); }, [actor]);
 
-  function accionesDisponibles(data: Order, rol: 'vendedor' | 'comprador'): Action[] {
-    const { estado } = data;
-    const list: Action[] = [];
-    if (rol === 'vendedor') {
-      if (estado === 1) list.push('enviar');
-      if (estado === 5) list.push('reembolsar');
-    }
-    if (rol === 'comprador') {
-      if (estado === 3) list.push('recibir');
-      if (estado === 4) list.push('aceptar', 'devolver');
-    }
-    return list;
-  }
-
-  function perform(key: string, action: Action) {
-    void run(async () => {
-      const wallet = activeWallet || getWallet();
-      if (!wallet || !actor) throw new Error('Conecta una wallet');
-      const latest = await readOrder(key);
-      setSignature('');
-      await send(wallet, actor, actionInstruction(action, key, latest, actor), setSignature);
-      setMessage('Operación confirmada');
-      await cargar();
-    });
-  }
-
   return (
     <section>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <h2>{esAdmin ? 'Reconocimientos pendientes' : 'Mis órdenes'}</h2>
-        {actor && <button disabled={busy} onClick={() => void run(cargar)}>Actualizar</button>}
+        <h2>Mis órdenes</h2>
+        <button disabled={busy || !actor} onClick={() => void run(cargar)}>Actualizar</button>
       </div>
-      {!actor && <p>Conecta tu wallet para ver tus órdenes.</p>}
-
-      {esAdmin && (
-        <>
-          {completadas.length === 0 && <p>No hay órdenes completadas.</p>}
-          <div className="grid-catalogo">
-            {completadas.map(({ key, data }) => {
-              const carta = obtenerCarta(data.idCarta);
-              return (
-                <div key={key} className="card-oferta">
-                  <CartaVisual idCarta={data.idCarta} esFoil={data.esFoil} />
-                  <h3>{carta?.nombre ?? 'Carta'}</h3>
-                  <TagsCarta esFoil={data.esFoil} condicion={data.condicion} />
-                  <p>
-                    <strong>Comprador:</strong> {data.comprador?.slice(0, 4)}...
-                    <br />
-                    {formatSol(data.precio)}
-                  </p>
-                  <a href={`#/orden/${key}`}><button>Ver y emitir</button></a>
-                </div>
-              );
-            })}
-          </div>
-        </>
-      )}
-
-      {!esAdmin && actor && ordenes.length === 0 && <p>No tienes órdenes activas o finalizadas.</p>}
-      {!esAdmin && (
-        <div className="grid-catalogo">
-          {ordenes.map(({ key, data, rol }) => {
-            const carta = obtenerCarta(data.idCarta);
-            const disponibles = accionesDisponibles(data, rol);
-            return (
-              <div key={key} className="card-oferta">
-                <CartaVisual idCarta={data.idCarta} esFoil={data.esFoil} />
-                <h3>{carta?.nombre ?? 'Carta'}</h3>
-                <TagsCarta esFoil={data.esFoil} condicion={data.condicion} />
-                <p>
-                  <strong>{rol === 'vendedor' ? 'Venta' : 'Compra'}</strong><br />
-                  {formatSol(data.precio)}<br />
-                  <span className="status">{states[data.estado]}</span>
-                </p>
-                <div className="actions" style={{ marginTop: '0.5rem' }}>
-                  {disponibles.map(a => (
-                    <button key={a} className={buttonClass[a]} disabled={busy} onClick={() => perform(key, a)}>
-                      {buttonIcon[a] && <span>{buttonIcon[a]}</span>}
-                      {actions[a]}
-                    </button>
-                  ))}
-                  <a href={`#/orden/${key}`}><button>Ver detalle</button></a>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      )}
+      {!actor && <p>Conecta una wallet para ver tus órdenes.</p>}
+      {ordenes.length === 0 && actor && <p>No tienes órdenes.</p>}
+      <div className="grid-catalogo">
+        {ordenes.map(({ key, data, rol }) => {
+          const carta = obtenerCarta(data.idCarta);
+          return (
+            <div key={key} className="card-oferta">
+              <CartaVisual idCarta={data.idCarta} esFoil={data.esFoil} />
+              <h3>{carta?.nombre ?? 'Carta'}</h3>
+              <TagsCarta esFoil={data.esFoil} condicion={data.condicion} />
+              <p><strong>{formatSol(data.precio)}</strong> · {states[data.estado]}</p>
+              <p style={{ fontSize: '0.85rem', color: '#64748b' }}>{rol}</p>
+              <a href={`#/orden/${key}`}><button style={{ width: '100%' }}>Ver detalle</button></a>
+            </div>
+          );
+        })}
+      </div>
     </section>
   );
 }
 
 function MiPerfil({ actor }: { actor: string }) {
-  const [ordenes, setOrdenes] = useState<{ key: string; data: Order; rol: 'vendedor' | 'comprador' }[]>([]);
-  const [cartaSaldo, setCartaSaldo] = useState<string>('0');
-  const [reconocimientos, setReconocimientos] = useState<any[]>([]);
-
-  useEffect(() => {
-    if (!actor) return;
-    void (async () => {
-      const list = await listarMisOrdenes(actor);
-      setOrdenes(list);
-
-      try {
-        const ata = getAta(CARTA_MINT, new PublicKey(actor));
-        const acc = await getAccount(rpc, ata, undefined, TOKEN_2022_PROGRAM_ID);
-        const ui = Number(acc.amount) / 100;
-        setCartaSaldo(ui.toFixed(2));
-      } catch {
-        setCartaSaldo('0');
-      }
-
-      const recs = await listarReconocimientos(actor);
-      setReconocimientos(recs);
-    })();
-  }, [actor]);
-
-  if (!actor) return <section><p>Conecta tu wallet para ver tu perfil.</p></section>;
-
-  const compras = ordenes.filter(o => o.rol === 'comprador');
-  const ventas = ordenes.filter(o => o.rol === 'vendedor');
-
-  const comprasExitosas = compras.filter(o => o.data.estado === 2).length;
-  const comprasDevolucion = compras.filter(o => o.data.estado === 6).length;
-  const ventasExitosas = ventas.filter(o => o.data.estado === 2).length;
-  const ventasReembolso = ventas.filter(o => o.data.estado === 6).length;
-
-  const solGastado = compras.reduce((s, o) => s + o.data.total, 0n);
-  const solGanado = ventas.filter(o => o.data.estado === 2).reduce((s, o) => s + o.data.total, 0n);
-
-  const enTransito = compras.filter(o => o.data.estado === 3).length;
-  const pendientesEnvio = ventas.filter(o => o.data.estado === 1).length;
-  const enTransporte = ventas.filter(o => o.data.estado === 3).length;
-
-  const recientes = [...ordenes].sort((a, b) => Number(b.data.numero - a.data.numero)).slice(0, 5);
-
   return (
-    <div>
+    <section>
       <h2>Mi Perfil</h2>
-      <div className="grid-catalogo" style={{ marginBottom: '1.5rem' }}>
-        <div className="perfil-card">
-          <div className="perfil-icon" style={{ background: '#EFF6FF', color: '#2563EB' }}>🛒</div>
-          <div><h3>Compras</h3><p>{compras.length} · {comprasExitosas} exitosas</p></div>
-        </div>
-        <div className="perfil-card">
-          <div className="perfil-icon" style={{ background: '#ECFDF5', color: '#16A34A' }}>💰</div>
-          <div><h3>Ventas</h3><p>{ventas.length} · {ventasExitosas} exitosas</p></div>
-        </div>
-        <div className="perfil-card">
-          <div className="perfil-icon" style={{ background: '#FEF3C7', color: '#D97706' }}>↓</div>
-          <div><h3>SOL gastado</h3><p>{formatSol(solGastado)}</p></div>
-        </div>
-        <div className="perfil-card">
-          <div className="perfil-icon" style={{ background: '#DCFCE7', color: '#16A34A' }}>↑</div>
-          <div><h3>SOL ganado</h3><p>{formatSol(solGanado)}</p></div>
-        </div>
-        <div className="perfil-card">
-          <div className="perfil-icon" style={{ background: '#F5F3FF', color: '#7C3AED' }}>✨</div>
-          <div>
-            <h3>CartaCoin</h3>
-            <p>{cartaSaldo} CARTA</p>
-            <a href={explorer('address', CARTA_MINT.toBase58())} target="_blank" rel="noreferrer"><button className="secondary" style={{ marginTop: '0.4rem' }}>Ver mint</button></a>
-          </div>
-        </div>
-        <div className="perfil-card">
-          <div className="perfil-icon" style={{ background: '#FEF3C7', color: '#D97706' }}>🚚</div>
-          <div><h3>Logística</h3><p>En tránsito: {enTransito}<br/>Pend. envío: {pendientesEnvio}<br/>En transporte: {enTransporte}</p></div>
-        </div>
-        <div className="perfil-card">
-          <div className="perfil-icon" style={{ background: '#FEE2E2', color: '#DC2626' }}>↩️</div>
-          <div><h3>Devoluciones</h3><p>Compras: {comprasDevolucion}<br/>Ventas: {ventasReembolso}</p></div>
-        </div>
-      </div>
-
-      <section>
-        <h2>Reconocimientos</h2>
-        {reconocimientos.length === 0 && <p>Aún no tienes reconocimientos.</p>}
-        <div className="grid-catalogo">
-          {reconocimientos.map((a: any) => (
-            <div key={a.publicKey} className="card-oferta">
-              <h3>{a.name}</h3>
-              <p><a href={explorer('address', a.publicKey)} target="_blank" rel="noreferrer">Ver en Explorer</a></p>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      <section>
-        <h2>Actividad reciente</h2>
-        {recientes.length === 0 && <p>Sin actividad.</p>}
-        {recientes.map(({ key, data, rol }) => (
-          <div key={key} style={{ display: 'flex', justifyContent: 'space-between', padding: '0.6rem 0', borderBottom: '1px solid #E2E8F0' }}>
-            <div>
-              <strong>{obtenerCarta(data.idCarta)?.nombre}</strong>
-              <TagsCarta esFoil={data.esFoil} condicion={data.condicion} />
-              <small>{rol === 'vendedor' ? 'Venta' : 'Compra'} · {states[data.estado]}</small>
-            </div>
-            <a href={`#/orden/${key}`}><button className="secondary">Ver</button></a>
-          </div>
-        ))}
-      </section>
-    </div>
+      {!actor && <p>Conecta una wallet.</p>}
+      {actor && <p>Wallet: {actor}</p>}
+    </section>
   );
 }
 
