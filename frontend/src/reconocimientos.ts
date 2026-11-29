@@ -1,5 +1,5 @@
 import { createUmi } from '@metaplex-foundation/umi-bundle-defaults';
-import { create, mplCore, fetchAssetsByCollection, freezeAsset } from '@metaplex-foundation/mpl-core';
+import { create, mplCore, fetchAssetsByCollection, freezeAsset, fetchAsset } from '@metaplex-foundation/mpl-core';
 import { publicKey, generateSigner, keypairIdentity, createSignerFromKeypair } from '@metaplex-foundation/umi';
 import { fromWeb3JsKeypair } from '@metaplex-foundation/umi-web3js-adapters';
 import { clusterApiUrl, Keypair } from '@solana/web3.js';
@@ -47,9 +47,10 @@ export async function emitirReconocimientoUmi(
     owner: publicKey(comprador),
   }).sendAndConfirm(umi);
 
-  // Congelar el Asset
+  // Obtener el Asset y congelarlo
+  const fetched = await fetchAsset(umi, asset.publicKey);
   await freezeAsset(umi, {
-    asset: asset.publicKey,
+    asset: fetched,
     authority: authSigner,
   }).sendAndConfirm(umi);
 
