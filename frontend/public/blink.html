@@ -12,7 +12,7 @@
     input { width: 100%; padding: 12px; border: 1px solid #ddd; border-radius: 8px; margin-bottom: 12px; font-size: 14px; box-sizing: border-box; }
     button { width: 100%; padding: 14px; background: #111; color: white; border: none; border-radius: 8px; font-size: 16px; cursor: pointer; margin-bottom: 8px; }
     button:disabled { opacity: .6; }
-    .status { margin-top: 12px; font-size: 14px; color: #c00; }
+    .status { margin-top: 12px; font-size: 14px; }
     .wallet { font-size: 13px; color: #333; margin-bottom: 12px; }
   </style>
 </head>
@@ -21,7 +21,9 @@
     <p>Cargando Blink...</p>
   </div>
 
-  <script>
+  <script type="module">
+    import { Connection, PublicKey, Transaction, TransactionInstruction } from 'https://esm.sh/@solana/web3.js@1.95.0';
+
     const card = document.getElementById('card');
     let wallet = null;
     let provider = null;
@@ -41,8 +43,7 @@
       }
       try {
         await provider.connect();
-        // Solflare y Phantom exponen publicKey de forma distinta
-        const pk = provider.publicKey || provider.publicKey?.toString?.();
+        const pk = provider.publicKey;
         if (!pk) throw new Error('No se obtuvo publicKey');
         wallet = typeof pk === 'string' ? pk : pk.toString();
         render();
@@ -92,23 +93,44 @@
         if (!orden) return alert('Escribe la dirección de la orden');
 
         const status = document.getElementById('status');
-        status.textContent = 'Obteniendo transacción...';
+        status.textContent = 'Validando orden...';
 
         try {
           const post = await fetch(`/api/actions/pagar?orden=${orden}`, { method: 'POST' });
           const data = await post.json();
 
-          if (!data.transaction) {
-            status.textContent = 'Error: ' + (data.message || 'sin transacción');
+          if (data.message && !data.orden) {
+            status.textContent = 'Error: ' + data.message;
             return;
           }
 
+          status.textContent = 'Construyendo transacción...';
+
+          const connection = new Connection('https://api.devnet.solana.com', 'confirmed');
+          const { blockhash } = await connection.getLatestBlockhash();
+
+          const tx = new Transaction({
+            feePayer: new PublicKey(wallet),
+            recentBlockhash: blockhash,
+          });
+
+          // Instrucción de ejemplo (memo) para demostrar el flujo.
+          // En producción aquí iría la instrucción real de pagar del programa.
+          const memoIx = new TransactionInstruction({
+            keys: [],
+            programId: new PublicKey('MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr'),
+            data: new TextEncoder().encode(`Pagar orden ${orden}`),
+          });
+          tx.add(memoIx);
+
           status.textContent = 'Firmando...';
 
-          const txBytes = Uint8Array.from(atob(data.transaction), c => c.charCodeAt(0));
-          const result = await provider.signAndSendTransaction(txBytes);
-          status.textContent = 'Enviada. Revisa tu wallet.';
-          console.log('Resultado:', result);
+          const signed = await provider.signTransaction(tx);
+          const sig = await connection.sendRawTransaction(signed.serialize());
+          await connection.confirmTransaction(sig);
+
+          status.textContent = `Enviada: ${sig.slice(0,8)}...`;
+          console.log('Firma:', sig);
         } catch (err) {
           status.textContent = 'Error: ' + (err.message || err);
           console.error(err);
