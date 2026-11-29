@@ -5,8 +5,8 @@ import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { PublicKey, Transaction } from '@solana/web3.js';
 import { createRoot } from 'react-dom/client';
-import { actionInstruction, condiciones, explorer, formatSol, getCashbackIxs, getWallet, listarMisOrdenes, listarOfertas, program, publish, readOrder, send, states, CASHBACK_PORCENTAJE, CARTA_MINT, CARTA_DELEGATE, RECONOCIMIENTO_AUTHORITY, rpc } from './chain';
-import type { Action, Order } from './chain';
+import { actionInstruction, condiciones, explorer, formatSol, getCashbackIxs, getWallet, getAvailableWallets, listarMisOrdenes, listarOfertas, program, publish, readOrder, send, states, CASHBACK_PORCENTAJE, CARTA_MINT, CARTA_DELEGATE, RECONOCIMIENTO_AUTHORITY, rpc } from './chain';
+import type { Action, Order, Wallet } from './chain';
 import { obtenerCarta } from './cartas';
 import { Condicion } from './generated/types';
 import { getAta, buildCashbackInstructions, calcularCashback } from './cashback';
@@ -80,6 +80,8 @@ function App() {
   const [error, setError] = useState('');
   const [signature, setSignature] = useState('');
   const [toast, setToast] = useState<{ text: string; type: 'success' | 'info' } | null>(null);
+  const [showWalletModal, setShowWalletModal] = useState(false);
+  const [activeWallet, setActiveWallet] = useState<Wallet | null>(null);
 
   useEffect(() => {
     const wallet = getWallet();
@@ -111,21 +113,21 @@ function App() {
     finally { setBusy(false); }
   }
 
-  async function connectWallet() {
-    const wallet = getWallet();
-    if (!wallet) throw new Error('Abre esta página en un navegador con la extensión Solflare.');
-    const result = await wallet.connect();
-    const key = wallet.publicKey ?? result?.publicKey;
-    if (!key) throw new Error('Solflare no devolvió una dirección.');
+  async function connectWallet(provider: Wallet) {
+    const result = await provider.connect();
+    const key = provider.publicKey ?? result?.publicKey;
+    if (!key) throw new Error('La wallet no devolvió una dirección.');
     setActor(key.toBase58());
+    setActiveWallet(provider);
+    setShowWalletModal(false);
   }
 
   async function disconnectWallet() {
-    const wallet = getWallet();
-    if (wallet?.disconnect) {
-      await wallet.disconnect();
+    if (activeWallet?.disconnect) {
+      await activeWallet.disconnect();
     }
     setActor('');
+    setActiveWallet(null);
   }
 
   function navigate(to: string) {
@@ -135,6 +137,7 @@ function App() {
   const ruta = hash.split('?')[0];
   const esOrden = ruta.startsWith('#/orden/');
   const ordenKey = esOrden ? ruta.slice('#/orden/'.length) : '';
+  const available = getAvailableWallets();
 
   return (
     <div>
@@ -156,18 +159,42 @@ function App() {
                 <button className="secondary" disabled={busy} onClick={() => void run(disconnectWallet)}>Desconectar</button>
               </>
             ) : (
-              <button disabled={busy} onClick={() => void run(connectWallet)}>Conectar wallet</button>
+              <button disabled={busy} onClick={() => setShowWalletModal(true)}>Conectar wallet</button>
             )}
           </nav>
         </div>
       </header>
 
+      {showWalletModal && (
+        <div className="modal-overlay" onClick={() => setShowWalletModal(false)}>
+          <div className="modal" onClick={e => e.stopPropagation()}>
+            <h3>Selecciona una wallet</h3>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem', marginTop: '1rem' }}>
+              {['Solflare', 'Phantom'].map(name => {
+                const found = available.find(w => w.name === name);
+                return (
+                  <button
+                    key={name}
+                    disabled={!found}
+                    onClick={() => found && void run(() => connectWallet(found.provider))}
+                    style={{ opacity: found ? 1 : 0.5 }}
+                  >
+                    {found ? `Conectar ${name}` : `${name} — No se detecta`}
+                  </button>
+                );
+              })}
+            </div>
+            <button className="secondary" style={{ marginTop: '1rem' }} onClick={() => setShowWalletModal(false)}>Cerrar</button>
+          </div>
+        </div>
+      )}
+
       <main>
         {ruta === '#/' && <Landing />}
         {ruta === '#/catalogo' && <Catalogo busy={busy} run={run} />}
-        {esOrden && <DetalleOrden ordenKey={ordenKey} actor={actor} busy={busy} run={run} setSignature={setSignature} setToast={setToast} />}
-        {ruta === '#/publicar' && <Publicar actor={actor} busy={busy} run={run} setSignature={setSignature} setMessage={setMessage} />}
-        {ruta === '#/mis-ordenes' && <MisOrdenes actor={actor} busy={busy} run={run} setSignature={setSignature} setMessage={setMessage} />}
+        {esOrden && <DetalleOrden ordenKey={ordenKey} actor={actor} busy={busy} run={run} setSignature={setSignature} setToast={setToast} activeWallet={activeWallet} />}
+        {ruta === '#/publicar' && <Publicar actor={actor} busy={busy} run={run} setSignature={setSignature} setMessage={setMessage} activeWallet={activeWallet} />}
+        {ruta === '#/mis-ordenes' && <MisOrdenes actor={actor} busy={busy} run={run} setSignature={setSignature} setMessage={setMessage} activeWallet={activeWallet} />}
         {ruta === '#/perfil' && <MiPerfil actor={actor} />}
 
         {error && <p role="alert" className="error">{error}</p>}
@@ -333,7 +360,7 @@ function Catalogo({ busy, run }: { busy: boolean; run: (fn: () => Promise<void>)
 }
 
 function DetalleOrden({
-  ordenKey, actor, busy, run, setSignature, setToast
+  ordenKey, actor, busy, run, setSignature, setToast, activeWallet
 }: {
   ordenKey: string;
   actor: string;
@@ -341,6 +368,7 @@ function DetalleOrden({
   run: (fn: () => Promise<void>) => void;
   setSignature: (s: string) => void;
   setToast: (t: { text: string; type: 'success' | 'info' } | null) => void;
+  activeWallet: Wallet | null;
 }) {
   const [order, setOrder] = useState<{ key: string; data: Order } | null>(null);
   const [hitoPendiente, setHitoPendiente] = useState<number | null>(null);
@@ -380,8 +408,8 @@ function DetalleOrden({
 
   function perform(action: Action) {
     void run(async () => {
-      const wallet = getWallet();
-      if (!wallet || !actor) throw new Error('Conecta Solflare');
+      const wallet = activeWallet || getWallet();
+      if (!wallet || !actor) throw new Error('Conecta una wallet');
       const latest = await readOrder(ordenKey);
       setSignature('');
       const extra = action === 'pagar' ? getCashbackIxs(latest.total, actor) : [];
@@ -398,7 +426,7 @@ function DetalleOrden({
   function enviarCashback() {
     void run(async () => {
       if (!order?.data.comprador) return;
-      const wallet = getWallet();
+      const wallet = activeWallet || getWallet();
       if (!wallet || actor !== CARTA_DELEGATE.toBase58()) throw new Error('Conecta la wallet del permanent delegate');
       const amount = calcularCashback(order.data.total, CASHBACK_PORCENTAJE);
       if (amount === 0n) throw new Error('El cashback es 0');
@@ -421,7 +449,7 @@ function DetalleOrden({
   function emitirReconocimiento() {
     void run(async () => {
       if (!order?.data.comprador || hitoPendiente === null) return;
-      const wallet = getWallet();
+      const wallet = activeWallet || getWallet();
       if (!wallet || actor !== RECONOCIMIENTO_AUTHORITY.toBase58()) throw new Error('Conecta la wallet de reconocimientos');
       const { instruction, assetKeypair } = await crearInstruccionReconocimiento(order.data.comprador, hitoPendiente, RECONOCIMIENTO_AUTHORITY);
       const tip = await rpc.getLatestBlockhash();
@@ -475,13 +503,14 @@ function DetalleOrden({
 }
 
 function Publicar({
-  actor, busy, run, setSignature, setMessage
+  actor, busy, run, setSignature, setMessage, activeWallet
 }: {
   actor: string;
   busy: boolean;
   run: (fn: () => Promise<void>) => void;
   setSignature: (s: string) => void;
   setMessage: (m: string) => void;
+  activeWallet: Wallet | null;
 }) {
   const [idCarta, setIdCarta] = useState(1);
   const [esFoil, setEsFoil] = useState(false);
@@ -492,8 +521,9 @@ function Publicar({
   function submit(e: FormEvent) {
     e.preventDefault();
     void run(async () => {
-      if (!actor) throw new Error('Conecta Solflare');
-      const wallet = getWallet()!;
+      if (!actor) throw new Error('Conecta una wallet');
+      const wallet = activeWallet || getWallet();
+      if (!wallet) throw new Error('Wallet no disponible');
       setSignature('');
       const { key, instruction } = publish(actor, idCarta, esFoil, condicion, price, shipping);
       await send(wallet, actor, instruction, setSignature);
@@ -541,13 +571,14 @@ function Publicar({
 }
 
 function MisOrdenes({
-  actor, busy, run, setSignature, setMessage
+  actor, busy, run, setSignature, setMessage, activeWallet
 }: {
   actor: string;
   busy: boolean;
   run: (fn: () => Promise<void>) => void;
   setSignature: (s: string) => void;
   setMessage: (m: string) => void;
+  activeWallet: Wallet | null;
 }) {
   const [ordenes, setOrdenes] = useState<{ key: string; data: Order; rol: 'vendedor' | 'comprador' }[]>([]);
   const [completadas, setCompletadas] = useState<{ key: string; data: Order }[]>([]);
@@ -593,8 +624,8 @@ function MisOrdenes({
 
   function perform(key: string, action: Action) {
     void run(async () => {
-      const wallet = getWallet();
-      if (!wallet || !actor) throw new Error('Conecta Solflare');
+      const wallet = activeWallet || getWallet();
+      if (!wallet || !actor) throw new Error('Conecta una wallet');
       const latest = await readOrder(key);
       setSignature('');
       await send(wallet, actor, actionInstruction(action, key, latest, actor), setSignature);
