@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <title>Blink — Pagar Orden</title>
+  <style>
+    body { font-family: system-ui; background: #f5f5f5; display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; }
+    .card { background: white; border-radius: 16px; box-shadow: 0 4px 20px rgba(0,0,0,.1); padding: 24px; max-width: 380px; width: 100%; }
+    img { width: 100%; border-radius: 12px; margin-bottom: 16px; }
+    h2 { margin: 0 0 8px; }
+    p { color: #555; margin: 0 0 16px; }
+    input { width: 100%; padding: 12px; border: 1px solid #ddd; border-radius: 8px; margin-bottom: 12px; font-size: 14px; }
+    button { width: 100%; padding: 14px; background: #111; color: white; border: none; border-radius: 8px; font-size: 16px; cursor: pointer; }
+    button:disabled { opacity: .6; }
+    .status { margin-top: 12px; font-size: 14px; }
+  </style>
+</head>
+<body>
+  <div class="card" id="card">
+    <p>Cargando Blink...</p>
+  </div>
+
+  <script>
+    const card = document.getElementById('card');
+
+    async function load() {
+      const res = await fetch('/api/actions/pagar');
+      const action = await res.json();
+
+      card.innerHTML = `
+        <img src="${action.icon}" alt="" />
+        <h2>${action.title}</h2>
+        <p>${action.description}</p>
+        <input id="orden" placeholder="Dirección de la orden" />
+        <button id="btn">${action.label}</button>
+        <div class="status" id="status"></div>
+      `;
+
+      document.getElementById('btn').onclick = async () => {
+        const orden = document.getElementById('orden').value.trim();
+        if (!orden) return alert('Escribe la dirección de la orden');
+
+        const status = document.getElementById('status');
+        status.textContent = 'Obteniendo transacción...';
+
+        const post = await fetch(`/api/actions/pagar?orden=${orden}`, { method: 'POST' });
+        const data = await post.json();
+
+        if (!data.transaction) {
+          status.textContent = 'Error: ' + (data.message || 'sin transacción');
+          return;
+        }
+
+        status.textContent = 'Transacción lista. Abre tu wallet y firma.';
+        // Aquí un cliente real (wallet) firmaría la transacción.
+        // Para el demo mostramos el base64.
+        console.log('Transaction base64:', data.transaction);
+        alert('Transacción generada (ver consola). En un wallet real se firmaría aquí.');
+      };
+    }
+
+    load();
+  </script>
+</body>
+</html>
