@@ -493,10 +493,9 @@ function Publicar({
     void run(async () => {
       const wallet = activeWallet || getWallet();
       if (!wallet || !actor) throw new Error('Conecta una wallet');
-      const lamports = BigInt(Math.round(parseFloat(precio) * 1e9));
-      const sig = await publish(wallet, actor, idCarta, esFoil, condicion as Condicion, lamports);
-      setSignature(sig);
-      setMessage('Oferta publicada');
+      const result = publish(actor, idCarta, esFoil, condicion as Condicion, precio, '0');
+      await send(wallet, actor, result.instruction, setSignature);
+      setMessage('Oferta publicada: ' + result.key);
     });
   }
 
