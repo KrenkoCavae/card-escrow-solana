@@ -12,6 +12,7 @@ import { Condicion } from './generated/types';
 import { getAta, buildCashbackInstructions, calcularCashback } from './cashback';
 import { TOKEN_2022_PROGRAM_ID, getAccount } from '@solana/spl-token';
 import { HITOS, hitoYaEmitido, crearInstruccionReconocimiento } from './reconocimientos';
+import { getOrdenDecoder } from './generated';
 import './style.css';
 
 const actions: Record<Action, string> = {
@@ -559,16 +560,16 @@ function MisOrdenes({
       return;
     }
     if (esAdmin) {
-      const all = await listarOfertas();
-      const completadasAll = (await rpc.getProgramAccounts(program, { filters: [{ dataSize: 8 + 100 }] }))
-        .map(({ pubkey, account }) => {
-          try {
-            const data = getOrdenDecoder().decode(account.data);
-            return data.estado === 2 ? { key: pubkey.toBase58(), data } : null;
-          } catch { return null; }
-        })
-        .filter(Boolean) as { key: string; data: Order }[];
-      setCompletadas(completadasAll);
+      const accounts = await rpc.getProgramAccounts(program, { filters: [{ dataSize: 8 + 100 }] });
+      const decoder = getOrdenDecoder();
+      const list: { key: string; data: Order }[] = [];
+      for (const { pubkey, account } of accounts) {
+        try {
+          const data = decoder.decode(account.data);
+          if (data.estado === 2) list.push({ key: pubkey.toBase58(), data });
+        } catch { /* ignore */ }
+      }
+      setCompletadas(list);
     } else {
       setOrdenes(await listarMisOrdenes(actor));
     }
