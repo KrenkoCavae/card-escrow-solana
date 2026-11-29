@@ -48,5 +48,5 @@ export async function emitirCnft(comprador: string, hito: number): Promise<strin
     },
   }).sendAndConfirm(umi);
 
-  return result.signature;
+  return result.signature.toString();
 }
