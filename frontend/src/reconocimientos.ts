@@ -22,9 +22,7 @@ export async function listarReconocimientos(comprador: string) {
 
 export async function hitoYaEmitido(comprador: string, hito: number): Promise<boolean> {
   const assets = await listarReconocimientos(comprador);
-  return assets.some(a => 
-    a.attributes?.attributeList?.some(attr => attr.key === 'hito' && attr.value === String(hito))
-  );
+  return assets.some(a => a.name === `Reconocimiento Hito ${hito}`);
 }
 
 export async function emitirReconocimientoUmi(
