@@ -52,6 +52,7 @@ export async function emitirReconocimientoUmi(
   await freezeAsset(umi, {
     asset: fetched,
     authority: authSigner,
+    delegate: authSigner,
   }).sendAndConfirm(umi);
 
   return asset.publicKey;
