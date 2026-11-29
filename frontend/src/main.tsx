@@ -11,7 +11,7 @@ import { obtenerCarta } from './cartas';
 import { Condicion } from './generated/types';
 import { getAta, buildCashbackInstructions, calcularCashback } from './cashback';
 import { TOKEN_2022_PROGRAM_ID, getAccount } from '@solana/spl-token';
-import { HITOS, hitoYaEmitido, listarReconocimientos, crearInstruccionReconocimiento } from './reconocimientos';
+import { HITOS, hitoYaEmitido, listarReconocimientos, emitirReconocimientoUmi } from './reconocimientos';
 import { getOrdenDecoder } from './generated';
 import './style.css';
 
@@ -449,16 +449,9 @@ function DetalleOrden({
   function emitirReconocimiento() {
     void run(async () => {
       if (!order?.data.comprador || hitoPendiente === null) return;
-      const wallet = activeWallet || getWallet();
-      if (!wallet || actor !== RECONOCIMIENTO_AUTHORITY.toBase58()) throw new Error('Conecta la wallet de reconocimientos');
-      const { instruction, assetKeypair } = await crearInstruccionReconocimiento(order.data.comprador, hitoPendiente, RECONOCIMIENTO_AUTHORITY);
-      const tip = await rpc.getLatestBlockhash();
-      const tx = new Transaction({ feePayer: RECONOCIMIENTO_AUTHORITY, ...tip }).add(instruction);
-      tx.partialSign(assetKeypair);
-      const signed = await wallet.signTransaction(tx);
-      const sig = await rpc.sendRawTransaction(signed.serialize());
-      setSignature(sig);
-      setToast({ text: `Reconocimiento de hito ${hitoPendiente} emitido`, type: 'success' });
+      if (actor !== RECONOCIMIENTO_AUTHORITY.toBase58()) throw new Error('Conecta la wallet de reconocimientos');
+      const asset = await emitirReconocimientoUmi(order.data.comprador, hitoPendiente);
+      setToast({ text: `Reconocimiento de hito ${hitoPendiente} emitido: ${asset}`, type: 'success' });
       setHitoPendiente(null);
     });
   }
