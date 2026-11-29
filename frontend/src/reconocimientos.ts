@@ -14,7 +14,7 @@ export async function listarReconocimientos(comprador: string) {
   const umi = createUmi(clusterApiUrl('devnet')).use(mplCore());
   try {
     const assets = await fetchAssetsByCollection(umi, COLLECTION);
-    return assets.filter(a => a.owner === comprador);
+    return assets.filter((a: any) => a.owner === comprador);
   } catch {
     return [];
   }
@@ -22,7 +22,7 @@ export async function listarReconocimientos(comprador: string) {
 
 export async function hitoYaEmitido(comprador: string, hito: number): Promise<boolean> {
   const assets = await listarReconocimientos(comprador);
-  return assets.some(a => a.name === `Reconocimiento Hito ${hito}`);
+  return assets.some((a: any) => a.name === `Reconocimiento Hito ${hito}`);
 }
 
 export async function emitirReconocimientoUmi(
