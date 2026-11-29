@@ -9,10 +9,11 @@
     img { width: 100%; border-radius: 12px; margin-bottom: 16px; }
     h2 { margin: 0 0 8px; }
     p { color: #555; margin: 0 0 16px; }
-    input { width: 100%; padding: 12px; border: 1px solid #ddd; border-radius: 8px; margin-bottom: 12px; font-size: 14px; }
-    button { width: 100%; padding: 14px; background: #111; color: white; border: none; border-radius: 8px; font-size: 16px; cursor: pointer; }
+    input { width: 100%; padding: 12px; border: 1px solid #ddd; border-radius: 8px; margin-bottom: 12px; font-size: 14px; box-sizing: border-box; }
+    button { width: 100%; padding: 14px; background: #111; color: white; border: none; border-radius: 8px; font-size: 16px; cursor: pointer; margin-bottom: 8px; }
     button:disabled { opacity: .6; }
     .status { margin-top: 12px; font-size: 14px; }
+    .wallet { font-size: 13px; color: #333; margin-bottom: 12px; }
   </style>
 </head>
 <body>
@@ -22,19 +23,56 @@
 
   <script>
     const card = document.getElementById('card');
+    let wallet = null;
+
+    function getProvider() {
+      if (window.solflare?.isSolflare) return window.solflare;
+      if (window.phantom?.solana?.isPhantom) return window.phantom.solana;
+      if (window.solana?.isPhantom) return window.solana;
+      return null;
+    }
+
+    async function connect() {
+      const provider = getProvider();
+      if (!provider) {
+        alert('Instala Solflare o Phantom');
+        return;
+      }
+      const resp = await provider.connect();
+      wallet = resp.publicKey.toString();
+      render();
+    }
 
     async function load() {
       const res = await fetch('/api/actions/pagar');
       const action = await res.json();
+      window._action = action;
+      render();
+    }
+
+    function render() {
+      const action = window._action;
+      if (!action) return;
+
+      const walletHtml = wallet
+        ? `<div class="wallet">Conectado: ${wallet.slice(0,4)}...${wallet.slice(-4)} <button id="disconnect" style="width:auto;padding:6px 10px;font-size:12px;">Desconectar</button></div>`
+        : `<button id="connect">Conectar wallet</button>`;
 
       card.innerHTML = `
         <img src="${action.icon}" alt="" />
         <h2>${action.title}</h2>
         <p>${action.description}</p>
+        ${walletHtml}
         <input id="orden" placeholder="Dirección de la orden" />
-        <button id="btn">${action.label}</button>
+        <button id="btn" ${wallet ? '' : 'disabled'}>${action.label}</button>
         <div class="status" id="status"></div>
       `;
+
+      if (!wallet) {
+        document.getElementById('connect').onclick = connect;
+      } else {
+        document.getElementById('disconnect').onclick = () => { wallet = null; render(); };
+      }
 
       document.getElementById('btn').onclick = async () => {
         const orden = document.getElementById('orden').value.trim();
@@ -43,19 +81,31 @@
         const status = document.getElementById('status');
         status.textContent = 'Obteniendo transacción...';
 
-        const post = await fetch(`/api/actions/pagar?orden=${orden}`, { method: 'POST' });
-        const data = await post.json();
+        try {
+          const post = await fetch(`/api/actions/pagar?orden=${orden}`, { method: 'POST' });
+          const data = await post.json();
 
-        if (!data.transaction) {
-          status.textContent = 'Error: ' + (data.message || 'sin transacción');
-          return;
+          if (!data.transaction) {
+            status.textContent = 'Error: ' + (data.message || 'sin transacción');
+            return;
+          }
+
+          status.textContent = 'Firmando...';
+
+          const provider = getProvider();
+          const txBytes = Uint8Array.from(atob(data.transaction), c => c.charCodeAt(0));
+
+          // Enviar a la wallet para firmar y enviar
+          const result = await provider.signAndSendTransaction
+            ? await provider.signAndSendTransaction({ message: txBytes })
+            : await provider.signTransaction({ message: txBytes });
+
+          status.textContent = 'Enviada. Revisa tu wallet.';
+          console.log('Resultado:', result);
+        } catch (err) {
+          status.textContent = 'Error: ' + (err.message || err);
+          console.error(err);
         }
-
-        status.textContent = 'Transacción lista. Abre tu wallet y firma.';
-        // Aquí un cliente real (wallet) firmaría la transacción.
-        // Para el demo mostramos el base64.
-        console.log('Transaction base64:', data.transaction);
-        alert('Transacción generada (ver consola). En un wallet real se firmaría aquí.');
       };
     }
 
