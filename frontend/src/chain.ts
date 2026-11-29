@@ -31,8 +31,17 @@ export interface Wallet {
   on?(event: string, fn: (key?: PublicKey | null) => void): void;
   off?(event: string, fn: (key?: PublicKey | null) => void): void;
 }
+
 export function getWallet() {
   return (window as Window & { solflare?: Wallet }).solflare;
+}
+
+export function getAvailableWallets(): { name: string; provider: Wallet }[] {
+  const wallets: { name: string; provider: Wallet }[] = [];
+  if ((window as any).solflare) wallets.push({ name: 'Solflare', provider: (window as any).solflare });
+  if ((window as any).solana?.isPhantom) wallets.push({ name: 'Phantom', provider: (window as any).solana });
+  else if ((window as any).phantom?.solana) wallets.push({ name: 'Phantom', provider: (window as any).phantom.solana });
+  return wallets;
 }
 
 export async function readOrder(key: string) {
@@ -108,7 +117,7 @@ export function actionInstruction(action: Action, key: string, order: Order, act
 }
 
 export async function send(wallet: Wallet, actor: string, ix: Instruction, onSent: (signature: string) => void, extraIxs: TransactionInstruction[] = []) {
-  if (wallet.publicKey?.toBase58() !== actor) throw new Error('La cuenta de Solflare cambió. Vuelve a conectarla.');
+  if (wallet.publicKey?.toBase58() !== actor) throw new Error('La cuenta de la wallet cambió. Vuelve a conectarla.');
   const tip = await rpc.getLatestBlockhash();
   const tx = new Transaction({ feePayer: new PublicKey(actor), ...tip }).add(
     new TransactionInstruction({
