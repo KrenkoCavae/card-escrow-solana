@@ -1,7 +1,7 @@
 import { createUmi } from '@metaplex-foundation/umi-bundle-defaults';
 import { create, mplCore, fetchAssetsByCollection } from '@metaplex-foundation/mpl-core';
-import { publicKey, createNoopSigner, generateSigner, keypairIdentity } from '@metaplex-foundation/umi';
-import { toWeb3JsInstruction, toWeb3JsKeypair } from '@metaplex-foundation/umi-web3js-adapters';
+import { publicKey, createNoopSigner, generateSigner, keypairIdentity, createSignerFromKeypair } from '@metaplex-foundation/umi';
+import { toWeb3JsInstruction, toWeb3JsKeypair, fromWeb3JsKeypair } from '@metaplex-foundation/umi-web3js-adapters';
 import { clusterApiUrl, Keypair, PublicKey, TransactionInstruction } from '@solana/web3.js';
 
 export const COLLECTION = publicKey('En7e82HvDzSpnt8PDG3XTrknHwCvUfN6ZNJTET2rEVod');
@@ -30,6 +30,7 @@ export async function crearInstruccionReconocimiento(
   const asset = generateSigner(umi);
   umi.use(keypairIdentity(asset));
 
+  // Authority as noop signer (will be replaced by wallet signature)
   const authoritySigner = createNoopSigner(publicKey(authority.toBase58()));
 
   const builder = create(umi, {
@@ -39,6 +40,7 @@ export async function crearInstruccionReconocimiento(
     uri: 'https://arweave.net/placeholder',
     owner: publicKey(comprador),
     authority: authoritySigner,
+    payer: authoritySigner, // force payer to be the clean wallet
     plugins: [
       {
         type: 'Attributes',
