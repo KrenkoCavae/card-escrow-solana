@@ -24,6 +24,8 @@
   <script type="module">
     import { Connection, PublicKey, Transaction, TransactionInstruction } from 'https://esm.sh/@solana/web3.js@1.95.0';
 
+    const HELIUS = 'https://devnet.helius-rpc.com/?api-key=6ca51357-c5b6-41f8-a3e3-5f9d0aa8b4a2';
+
     const card = document.getElementById('card');
     let wallet = null;
     let provider = null;
@@ -106,7 +108,7 @@
 
           status.textContent = 'Construyendo transacción...';
 
-          const connection = new Connection('https://api.devnet.solana.com', 'confirmed');
+          const connection = new Connection(HELIUS, 'confirmed');
           const { blockhash } = await connection.getLatestBlockhash();
 
           const tx = new Transaction({
@@ -114,8 +116,6 @@
             recentBlockhash: blockhash,
           });
 
-          // Instrucción de ejemplo (memo) para demostrar el flujo.
-          // En producción aquí iría la instrucción real de pagar del programa.
           const memoIx = new TransactionInstruction({
             keys: [],
             programId: new PublicKey('MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr'),
@@ -129,7 +129,7 @@
           const sig = await connection.sendRawTransaction(signed.serialize());
           await connection.confirmTransaction(sig);
 
-          status.textContent = `Enviada: ${sig.slice(0,8)}...`;
+          status.textContent = `Confirmada: ${sig.slice(0,8)}...`;
           console.log('Firma:', sig);
         } catch (err) {
           status.textContent = 'Error: ' + (err.message || err);
