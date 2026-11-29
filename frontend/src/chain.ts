@@ -205,3 +205,27 @@ export async function listarMisOrdenes(wallet: string): Promise<{ key: string; d
 
   return mis;
 }
+
+/** Lista todas las órdenes completadas (estado 2). Usado por la wallet de reconocimientos. */
+export async function listarOrdenesCompletadas(): Promise<{ key: string; data: Order; rol: 'admin' }[]> {
+  const accounts = await rpc.getProgramAccounts(program, {
+    filters: [{ dataSize: 8 + 100 }],
+  });
+
+  const decoder = getOrdenDecoder();
+  const completadas: { key: string; data: Order; rol: 'admin' }[] = [];
+
+  for (const { pubkey, account } of accounts) {
+    try {
+      if (!account.owner.equals(program)) continue;
+      const data = decoder.decode(account.data);
+      if (data.estado === 2 && data.comprador) {
+        completadas.push({ key: pubkey.toBase58(), data, rol: 'admin' });
+      }
+    } catch {
+      // ignorar
+    }
+  }
+
+  return completadas;
+}
