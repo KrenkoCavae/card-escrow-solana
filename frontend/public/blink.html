@@ -12,7 +12,7 @@
     input { width: 100%; padding: 12px; border: 1px solid #ddd; border-radius: 8px; margin-bottom: 12px; font-size: 14px; box-sizing: border-box; }
     button { width: 100%; padding: 14px; background: #111; color: white; border: none; border-radius: 8px; font-size: 16px; cursor: pointer; margin-bottom: 8px; }
     button:disabled { opacity: .6; }
-    .status { margin-top: 12px; font-size: 14px; }
+    .status { margin-top: 12px; font-size: 14px; color: #c00; }
     .wallet { font-size: 13px; color: #333; margin-bottom: 12px; }
   </style>
 </head>
@@ -38,16 +38,25 @@
         alert('Instala Solflare o Phantom');
         return;
       }
-      const resp = await provider.connect();
-      wallet = resp.publicKey.toString();
-      render();
+      try {
+        const resp = await provider.connect();
+        wallet = resp.publicKey.toString();
+        render();
+      } catch (err) {
+        alert('Error al conectar: ' + err.message);
+      }
     }
 
     async function load() {
-      const res = await fetch('/api/actions/pagar');
-      const action = await res.json();
-      window._action = action;
-      render();
+      try {
+        const res = await fetch('/api/actions/pagar');
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const action = await res.json();
+        window._action = action;
+        render();
+      } catch (err) {
+        card.innerHTML = `<p class="status">Error cargando Blink: ${err.message}</p><p>Revisa que el deployment esté activo.</p>`;
+      }
     }
 
     function render() {
@@ -95,11 +104,7 @@
           const provider = getProvider();
           const txBytes = Uint8Array.from(atob(data.transaction), c => c.charCodeAt(0));
 
-          // Enviar a la wallet para firmar y enviar
-          const result = await provider.signAndSendTransaction
-            ? await provider.signAndSendTransaction({ message: txBytes })
-            : await provider.signTransaction({ message: txBytes });
-
+          const result = await provider.signAndSendTransaction(txBytes);
           status.textContent = 'Enviada. Revisa tu wallet.';
           console.log('Resultado:', result);
         } catch (err) {
