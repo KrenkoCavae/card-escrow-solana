@@ -61,3 +61,45 @@ Esto se realizó de este modo ya que ambas wallets, compradora y vendedora (`48c
 - `crear-cartacoin.ts` – script de una sola ejecución
 - `src/chain.ts` – constantes del mint y del delegate
 - `src/main.tsx` – botón “Enviar cashback” y visualización de saldo
+
+---
+
+# Reconocimientos con Metaplex Core (Taller 3)
+
+## Naturaleza de la plataforma y decisiones de diseño
+
+Card Escrow es un marketplace de compraventa de cartas TCG con **múltiples vendedores y compradores**. A diferencia del taller guiado (que asume un único vendedor), aquí cualquier wallet puede publicar ofertas y comprar.
+
+Por esa razón se tomaron las siguientes decisiones para los reconocimientos (NFTs de hito):
+
+- **Autoridad de emisión única**: Solo una wallet de la plataforma puede emitir los NFTs de reconocimiento. Esto evita que cada vendedor tenga que ser collection authority.
+- **Emisión manual**: El botón “Emitir reconocimiento” solo aparece cuando la wallet conectada es la autoridad de la colección y el comprador ya alcanzó el hito (1, 3 o 5 órdenes completadas).
+- **PermanentFreezeDelegate**: Los NFTs se emiten congelados y no transferibles. Representan un logro personal del comprador, no un activo comercializable.
+- **Detección por nombre**: Se verifica si ya existe un Asset con el nombre `Reconocimiento Hito X` para evitar duplicados.
+
+## Direcciones
+
+| Concepto | Dirección |
+|----------|----------|
+| Colección | `En7e82HvDzSpnt8PDG3XTrknHwCvUfN6ZNJTET2rEVod` |
+| Autoridad de la colección | `FmdqPdGGkUYRbmmjJg1g6g8qf27YjrQFLFBEBF8zTM3B` |
+
+- [Colección en Explorer](https://explorer.solana.com/address/En7e82HvDzSpnt8PDG3XTrknHwCvUfN6ZNJTET2rEVod?cluster=devnet)
+
+## Cómo se emite un reconocimiento
+
+1. La wallet de autoridad (`FmdqPd...`) se conecta.
+2. En **Mis Órdenes** ve el listado de órdenes completadas de todos los usuarios (vista admin).
+3. Entra al detalle de una orden cuyo comprador ya alcanzó un hito.
+4. Presiona **Emitir reconocimiento (Hito X)**.
+5. Se crea un Asset de Metaplex Core con nombre `Reconocimiento Hito X`, URI placeholder y plugin PermanentFreezeDelegate (congelado).
+
+## Evidencia
+
+- Asset de Hito 5 (ejemplo): se puede verificar en Explorer que el nombre es `Reconocimiento Hito 5` y que contiene el plugin PermanentFreezeDelegate.
+- La colección y los assets emitidos quedan registrados en Devnet.
+
+## Archivos relevantes
+
+- `src/reconocimientos.ts` – construcción de la instrucción de creación del Asset
+- `src/main.tsx` – lógica de detección de hitos, botón de emisión y vista admin
