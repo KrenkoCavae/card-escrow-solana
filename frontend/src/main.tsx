@@ -352,7 +352,7 @@ function DetalleOrden({
       const mis = await listarMisOrdenes(data.comprador);
       const completadas = mis.filter(o => o.rol === 'comprador' && o.data.estado === 2).length;
       for (const h of HITOS) {
-        if (completadas >= h && !(await hitoYaEmitido(data.comprador, h))) {
+        if (completadas >= h && !(await hitoYaEmitido())) {
           setHitoPendiente(h);
           return;
         }
@@ -423,9 +423,9 @@ function DetalleOrden({
       if (!order?.data.comprador || hitoPendiente === null) return;
       const wallet = getWallet();
       if (!wallet || actor !== RECONOCIMIENTO_AUTHORITY.toBase58()) throw new Error('Conecta la wallet de reconocimientos');
-      const { instructions, assetKeypair } = await crearInstruccionReconocimiento(order.data.comprador, hitoPendiente, RECONOCIMIENTO_AUTHORITY);
+      const { instruction, assetKeypair } = await crearInstruccionReconocimiento(order.data.comprador, hitoPendiente, RECONOCIMIENTO_AUTHORITY);
       const tip = await rpc.getLatestBlockhash();
-      const tx = new Transaction({ feePayer: RECONOCIMIENTO_AUTHORITY, ...tip }).add(...instructions);
+      const tx = new Transaction({ feePayer: RECONOCIMIENTO_AUTHORITY, ...tip }).add(instruction);
       tx.partialSign(assetKeypair);
       const signed = await wallet.signTransaction(tx);
       const sig = await rpc.sendRawTransaction(signed.serialize());
