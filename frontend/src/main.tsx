@@ -423,9 +423,9 @@ function DetalleOrden({
       if (!order?.data.comprador || hitoPendiente === null) return;
       const wallet = getWallet();
       if (!wallet || actor !== RECONOCIMIENTO_AUTHORITY.toBase58()) throw new Error('Conecta la wallet de reconocimientos');
-      const { instruction, assetKeypair } = await crearInstruccionReconocimiento(order.data.comprador, hitoPendiente, RECONOCIMIENTO_AUTHORITY);
+      const { instructions, assetKeypair } = await crearInstruccionReconocimiento(order.data.comprador, hitoPendiente, RECONOCIMIENTO_AUTHORITY);
       const tip = await rpc.getLatestBlockhash();
-      const tx = new Transaction({ feePayer: RECONOCIMIENTO_AUTHORITY, ...tip }).add(instruction);
+      const tx = new Transaction({ feePayer: RECONOCIMIENTO_AUTHORITY, ...tip }).add(...instructions);
       tx.partialSign(assetKeypair);
       const signed = await wallet.signTransaction(tx);
       const sig = await rpc.sendRawTransaction(signed.serialize());
