@@ -24,7 +24,7 @@ En Codespaces abre el puerto 5173 desde la pestaña **Ports**.
 
 ## Acceso por hosting (Vercel)
 
-https://card-escrow-solana-krenkocavae.vercel.app/
+https://card-escrow-solana-8b3975ohy-krenkocavae.vercel.app/
 
 Navegación principal:
 - `#/` → Home / Landing
