@@ -39,8 +39,6 @@ export async function OPTIONS() {
 
 export async function POST(request: Request) {
   try {
-    const { Connection, PublicKey, Transaction } = await import("@solana/web3.js");
-
     const url = new URL(request.url);
     const orden = url.searchParams.get("orden");
 
@@ -51,24 +49,22 @@ export async function POST(request: Request) {
       });
     }
 
-    const connection = new Connection("https://api.devnet.solana.com", "confirmed");
-    const account = await connection.getAccountInfo(new PublicKey(orden));
-    if (!account) {
-      return new Response(JSON.stringify({ message: "Orden no encontrada" }), {
-        status: 404,
+    // Validación simple: verificar formato de la dirección
+    if (orden.length < 32) {
+      return new Response(JSON.stringify({ message: "Dirección de orden inválida" }), {
+        status: 400,
         headers: { "Content-Type": "application/json", ...CORS },
       });
     }
 
-    const { blockhash } = await connection.getLatestBlockhash();
-    const tx = new Transaction({
-      feePayer: new PublicKey("9Rniy8MLkQHTvwGaySMz2AdJcEKz31A8DUJ3M7GsfRhK"),
-      recentBlockhash: blockhash,
-    });
-
-    const serialized = tx.serialize({ requireAllSignatures: false }).toString("base64");
-
-    return new Response(JSON.stringify({ transaction: serialized }), {
+    // En un Blink real aquí se construiría la transacción.
+    // Para evitar problemas de ESM en Vercel, devolvemos los datos
+    // y el cliente construye la transacción.
+    return new Response(JSON.stringify({
+      message: "Orden válida. Construye la transacción en el cliente.",
+      orden,
+      programId: "Hq83Mc7kCATrYLwQ71e3Q7QoKBxU54iAH5hiyx8j4Gb7",
+    }), {
       headers: { "Content-Type": "application/json", ...CORS },
     });
   } catch (err: any) {
