@@ -1,42 +1,24 @@
 import { createUmi } from '@metaplex-foundation/umi-bundle-defaults';
-import { create, mplCore } from '@metaplex-foundation/mpl-core';
-import { publicKey, generateSigner, keypairIdentity } from '@metaplex-foundation/umi';
-import { toWeb3JsInstruction, toWeb3JsKeypair } from '@metaplex-foundation/umi-web3js-adapters';
-import { clusterApiUrl, Keypair, PublicKey, TransactionInstruction } from '@solana/web3.js';
+import { mplCore, fetchAssetsByCollection } from '@metaplex-foundation/mpl-core';
+import { publicKey } from '@metaplex-foundation/umi';
+import { clusterApiUrl } from '@solana/web3.js';
 
 export const COLLECTION = publicKey('En7e82HvDzSpnt8PDG3XTrknHwCvUfN6ZNJTET2rEVod');
 export const HITOS = [1, 3, 5];
 
-export async function crearInstruccionReconocimiento(
-  comprador: string,
-  hito: number,
-  authority: PublicKey,
-): Promise<{ instruction: TransactionInstruction; asset: string; assetKeypair: Keypair }> {
+export async function listarReconocimientos(comprador: string) {
   const umi = createUmi(clusterApiUrl('devnet')).use(mplCore());
-
-  const asset = generateSigner(umi);
-  umi.use(keypairIdentity(asset));
-
-  const authoritySigner = createNoopSigner(publicKey(authority.toBase58()));
-
-  const builder = create(umi, {
-    asset,
-    name: `Reconocimiento Hito ${hito}`,
-    uri: 'https://arweave.net/placeholder',
-    owner: publicKey(comprador),
-    authority: authoritySigner,
-  });
-
-  const instruction = toWeb3JsInstruction(builder.getInstructions()[0]);
-  const assetKeypair = toWeb3JsKeypair(asset);
-
-  return {
-    instruction,
-    asset: asset.publicKey,
-    assetKeypair,
-  };
+  try {
+    const assets = await fetchAssetsByCollection(umi, COLLECTION);
+    return assets.filter(a => a.owner === comprador);
+  } catch {
+    return [];
+  }
 }
 
-export async function hitoYaEmitido(): Promise<boolean> {
-  return false;
+export async function hitoYaEmitido(comprador: string, hito: number): Promise<boolean> {
+  const assets = await listarReconocimientos(comprador);
+  return assets.some(a => 
+    a.attributes?.attributeList?.some(attr => attr.key === 'hito' && attr.value === String(hito))
+  );
 }
