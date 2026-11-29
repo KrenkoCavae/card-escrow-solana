@@ -1,6 +1,6 @@
 import { createUmi } from '@metaplex-foundation/umi-bundle-defaults';
 import { mplBubblegum, mintV1 } from '@metaplex-foundation/mpl-bubblegum';
-import { publicKey, keypairIdentity, createSignerFromKeypair, none, Option } from '@metaplex-foundation/umi';
+import { publicKey, keypairIdentity, createSignerFromKeypair, none, Option, base58 } from '@metaplex-foundation/umi';
 import { fromWeb3JsKeypair } from '@metaplex-foundation/umi-web3js-adapters';
 import { Keypair } from '@solana/web3.js';
 
@@ -48,5 +48,5 @@ export async function emitirCnft(comprador: string, hito: number): Promise<strin
     },
   }).sendAndConfirm(umi);
 
-  return result.signature.toString();
+  return base58.deserialize(result.signature)[0];
 }
