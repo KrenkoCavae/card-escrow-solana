@@ -1,7 +1,7 @@
 import { createUmi } from '@metaplex-foundation/umi-bundle-defaults';
 import { create, mplCore, fetchAssetsByCollection } from '@metaplex-foundation/mpl-core';
-import { publicKey, createNoopSigner, generateSigner, keypairIdentity } from '@metaplex-foundation/umi';
-import { toWeb3JsInstruction, toWeb3JsKeypair } from '@metaplex-foundation/umi-web3js-adapters';
+import { publicKey, generateSigner, keypairIdentity } from '@metaplex-foundation/umi';
+import { toWeb3JsInstruction, toWeb3JsKeypair, fromWeb3JsKeypair } from '@metaplex-foundation/umi-web3js-adapters';
 import { clusterApiUrl, Keypair, PublicKey, TransactionInstruction } from '@solana/web3.js';
 
 export const COLLECTION = publicKey('ArGcnhVmLkEyttYDGd7N5MXBCmSRqkXWJB3nVeBtCxNF');
@@ -34,7 +34,10 @@ export async function crearInstruccionReconocimiento(
   const asset = generateSigner(umi);
   umi.use(keypairIdentity(asset));
 
-  const authoritySigner = createNoopSigner(publicKey(authority.toBase58()));
+  // Use a temporary keypair as authority signer so Umi builds the instruction correctly
+  const tempAuth = Keypair.generate();
+  const umiAuth = fromWeb3JsKeypair(tempAuth);
+  umi.use(keypairIdentity(umiAuth));
 
   const builder = create(umi, {
     asset,
@@ -42,7 +45,6 @@ export async function crearInstruccionReconocimiento(
     name: `Reconocimiento Hito ${hito}`,
     uri: 'https://arweave.net/placeholder',
     owner: publicKey(comprador),
-    authority: authoritySigner,
   });
 
   const instruction = toWeb3JsInstruction(builder.getInstructions()[0]);
