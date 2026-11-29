@@ -480,7 +480,7 @@ function DetalleOrden({
       setHitoPendiente(null);
     });
   }
-}
+
 
   return (
     <section>
